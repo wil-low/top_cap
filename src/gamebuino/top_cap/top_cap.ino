@@ -5,10 +5,12 @@ const uint8_t BOARD_X = 18;
 const uint8_t BOARD_Y = 0;
 const uint8_t CELL_SIZE = 8;
 
-enum class Player : uint8_t {
+enum class Piece : uint8_t {
     None = 0,
     P0 = 1,
-    P1 = 2
+    P1 = 2,
+    Bottle0 = 3,
+    Bottle1 = 4,
 };
 
 enum class Direction : uint8_t {
@@ -23,10 +25,10 @@ enum class Direction : uint8_t {
 };
 
 struct Cell {
-    Player player;
+    Piece player;
     uint8_t distance; // exact move distance
     uint8_t dir;      // direction bitmask, distance-aware
-    Cell() : player(Player::None), distance(0), dir(0) {};
+    Cell() : player(Piece::None), distance(0), dir(0) {};
 };
 
 // 'bottle0', 8x8px
@@ -36,6 +38,16 @@ const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
 const byte spr_bottle1[] PROGMEM = {8,    8,    0xbd, 0x3c, 0xc3,
                                     0xc3, 0xc3, 0xc3, 0x3c, 0xbd};
 
+const uint8_t pos0[] PROGMEM = {/* P0: */ 0, 2, 1, 3, 2, 4, 3, 5,
+                                /* P1: */ 2, 0, 3, 1, 4, 2, 5, 3};
+const uint8_t pos1[] PROGMEM = {/* P0: */ 0, 4, 1, 4, 2, 4, 3, 4,
+                                /* P1: */ 2, 1, 3, 1, 4, 1, 5, 1};
+const uint8_t pos2[] PROGMEM = {/* P0: */ 0, 4, 1, 4, 4, 3, 5, 3,
+                                /* P1: */ 0, 2, 1, 2, 4, 1, 5, 1};
+const uint8_t pos3[] PROGMEM = {/* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
+                                /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
+const uint8_t *startPos[] = {pos0, pos1, pos2, pos3};
+
 Gamebuino gb;
 
 Cell board[BOARD_SIZE][BOARD_SIZE];
@@ -43,14 +55,25 @@ Cell board[BOARD_SIZE][BOARD_SIZE];
 uint8_t pSelX = 0;
 uint8_t pSelY = 0;
 uint8_t dirSel = 0;
-Player curPlayer = Player::P0;
+Piece curPlayer = Piece::P0;
 
 void setup() {
     gb.begin();
-    board[0][4].player = board[1][4].player = board[2][4].player =
-        board[3][4].player = Player::P0;
-    board[2][0].player = board[3][0].player = board[5][1].player =
-        board[4][4].player = Player::P1;
+    board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
+    board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
+
+    auto p = startPos[0];
+    uint8_t x, y;
+    for (uint8_t i = 0; i < 4; ++i) {
+        x = pgm_read_byte(p++);
+        y = pgm_read_byte(p++);
+        board[x][y].player = Piece::P0;
+    }
+    for (uint8_t i = 0; i < 4; ++i) {
+        x = pgm_read_byte(p++);
+        y = pgm_read_byte(p++);
+        board[x][y].player = Piece::P1;
+    }
     updateValidMoves();
 }
 
@@ -85,13 +108,13 @@ void drawBoard() {
             const Cell &piece = board[i][j];
             uint8_t x = BOARD_X + 1 + i * 8;
             uint8_t y = BOARD_Y + 1 + j * 8;
-            if (piece.player != Player::None) {
+            if (piece.player != Piece::None) {
                 gb.display.drawFastHLine(x + 1, y, 4);
                 gb.display.drawFastHLine(x + 1, y + 5, 4);
                 gb.display.drawFastVLine(x, y + 1, 4);
                 gb.display.drawFastVLine(x + 5, y + 1, 4);
             }
-            if (piece.player == Player::P1) {
+            if (piece.player == Piece::P1) {
                 gb.display.fillRect(x + 1, y + 1, 4, 4);
             }
         }
@@ -99,10 +122,10 @@ void drawBoard() {
     drawPieceSelection(curPlayer);
 }
 
-void drawPieceSelection(Player player) {
+void drawPieceSelection(Piece player) {
     // whose turn is
     gb.display.setColor(BLACK);
-    if (player == Player::P0) {
+    if (player == Piece::P0) {
         gb.display.cursorX = 4;
         gb.display.cursorY = 41;
         gb.display.print("P0");
@@ -185,9 +208,9 @@ void handlePieceSelection() {
                 relPos(pSelX, pSelY, static_cast<Direction>(dir),
                        piece.distance, dstX, dstY)) {
                 board[dstX][dstY].player = piece.player;
-                board[pSelX][pSelY].player = Player::None;
+                board[pSelX][pSelY].player = Piece::None;
                 updateValidMoves();
-                curPlayer = (curPlayer == Player::P0) ? Player::P1 : Player::P0;
+                curPlayer = (curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
             }
         }
     }
@@ -257,13 +280,13 @@ void updateValidMoves() {
             Cell &piece = board[i][j];
             piece.distance = 0;
             piece.dir = 0;
-            if (piece.player != Player::None) {
+            if (piece.player != Piece::None) {
                 // check neighbours
                 for (uint8_t k = 0; k < 8; ++k) {
                     dir = 1 << k;
                     if (relPos(i, j, static_cast<Direction>(dir), 1, dstX,
                                dstY)) {
-                        if (board[dstX][dstY].player == Player::None)
+                        if (board[dstX][dstY].player == Piece::None)
                             piece.dir |= dir;
                         else
                             ++piece.distance;
@@ -277,7 +300,7 @@ void updateValidMoves() {
                             for (uint8_t n = 2; n <= piece.distance; ++n) {
                                 if (!relPos(i, j, static_cast<Direction>(dir),
                                             n, dstX, dstY) ||
-                                    board[dstX][dstY].player != Player::None) {
+                                    board[dstX][dstY].player != Piece::None) {
                                     piece.dir &= ~dir; // invalid direction
                                     break;
                                 }
