@@ -29,6 +29,13 @@ struct Cell {
     Cell() : player(Player::None), distance(0), dir(0) {};
 };
 
+// 'bottle0', 8x8px
+const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
+                                    0x42, 0x42, 0x42, 0xbd, 0x42};
+// 'bottle1', 8x8px
+const byte spr_bottle1[] PROGMEM = {8,    8,    0xbd, 0x3c, 0xc3,
+                                    0xc3, 0xc3, 0xc3, 0x3c, 0xbd};
+
 Gamebuino gb;
 
 Cell board[BOARD_SIZE][BOARD_SIZE];
@@ -59,14 +66,16 @@ void drawBoard() {
     gb.display.setColor(BLACK);
 
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
-        gb.display.drawFastVLine(BOARD_X - 1, BOARD_Y + 1 + i * CELL_SIZE,
+        gb.display.drawFastVLine(BOARD_X - 2, BOARD_Y + 1 + i * CELL_SIZE,
                                  CELL_SIZE - 2);
         gb.display.drawFastVLine(BOARD_X + BOARD_SIZE * CELL_SIZE + 1,
                                  BOARD_Y + 1 + i * CELL_SIZE, CELL_SIZE - 2);
     }
 
-    drawBottle(Player::P0);
-    drawBottle(Player::P1);
+    gb.display.drawBitmap(BOARD_X, BOARD_Y + CELL_SIZE * (BOARD_SIZE - 1),
+                          spr_bottle0);
+    gb.display.drawBitmap(BOARD_X + CELL_SIZE * (BOARD_SIZE - 1), BOARD_Y,
+                          spr_bottle1);
 
     // pieces
     gb.display.setColor(BLACK);
@@ -88,22 +97,6 @@ void drawBoard() {
         }
     }
     drawPieceSelection(curPlayer);
-}
-
-void drawBottle(Player player) {
-    uint8_t color = BLACK;
-    uint8_t x = BOARD_X;
-    uint8_t y = BOARD_Y + CELL_SIZE * (BOARD_SIZE - 1);
-    if (player == Player::P1) {
-        color = WHITE;
-        x = BOARD_X + CELL_SIZE * (BOARD_SIZE - 1);
-        y = BOARD_Y;
-    }
-    gb.display.setColor(color);
-    gb.display.fillRect(x, y, CELL_SIZE, CELL_SIZE);
-    gb.display.setColor(BLACK - color);
-    gb.display.fillRect(x + 3, y + 1, 2, CELL_SIZE - 2);
-    gb.display.fillRect(x + 1, y + 3, CELL_SIZE - 2, 2);
 }
 
 void drawPieceSelection(Player player) {
