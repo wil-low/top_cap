@@ -62,7 +62,7 @@ void setup() {
     board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
     board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
 
-    auto p = startPos[0];
+    auto p = startPos[1];
     uint8_t x, y;
     for (uint8_t i = 0; i < 4; ++i) {
         x = pgm_read_byte(p++);
@@ -273,6 +273,12 @@ bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
     return isValid;
 }
 
+bool canMoveTo(uint8_t x, uint8_t y, Piece player) {
+    auto p = board[x][y].player;
+    return p == Piece::None || (player == Piece::P0 && p == Piece::Bottle1) ||
+           (player == Piece::P1 && p == Piece::Bottle0);
+}
+
 void updateValidMoves() {
     uint8_t dstX, dstY, dir;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
@@ -286,9 +292,10 @@ void updateValidMoves() {
                     dir = 1 << k;
                     if (relPos(i, j, static_cast<Direction>(dir), 1, dstX,
                                dstY)) {
-                        if (board[dstX][dstY].player == Piece::None)
+                        if (canMoveTo(dstX, dstY, piece.player))
                             piece.dir |= dir;
-                        else
+                        auto p = board[dstX][dstY].player;
+                        if (p == Piece::P0 || p == Piece::P1)
                             ++piece.distance;
                     }
                 }
@@ -300,7 +307,7 @@ void updateValidMoves() {
                             for (uint8_t n = 2; n <= piece.distance; ++n) {
                                 if (!relPos(i, j, static_cast<Direction>(dir),
                                             n, dstX, dstY) ||
-                                    board[dstX][dstY].player != Piece::None) {
+                                    !canMoveTo(dstX, dstY, piece.player)) {
                                     piece.dir &= ~dir; // invalid direction
                                     break;
                                 }
