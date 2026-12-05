@@ -120,9 +120,9 @@ void drawPieceSelection(Player player) {
     }
 
     const Cell &piece = board[pSelX][pSelY];
-    bool ownPiece = piece.player == player;
+    bool canSelect = (piece.player == player) && piece.dir;
 
-    gb.display.setColor(ownPiece ? GRAY : BLACK);
+    gb.display.setColor(canSelect ? GRAY : BLACK);
     uint8_t x = BOARD_X + pSelX * CELL_SIZE;
     uint8_t y = BOARD_Y + pSelY * CELL_SIZE;
     gb.display.drawPixel(x, y);
@@ -131,7 +131,7 @@ void drawPieceSelection(Player player) {
     gb.display.drawPixel(x, y + CELL_SIZE - 1);
     gb.display.setColor(BLACK);
 
-    if (ownPiece) {
+    if (canSelect) {
         // draw valid moves
         uint8_t dstX, dstY;
         for (uint8_t k = 0; k < 8; ++k) {
@@ -178,11 +178,11 @@ void handlePieceSelection() {
             --pSelY;
             adjustDirSel();
         }
-    } else if (gb.buttons.pressed(BTN_A)) {
+    } else if (gb.buttons.pressed(BTN_B)) {
         // select direction
         dirSel = (dirSel + 1) % 8;
         adjustDirSel();
-    } else if (gb.buttons.pressed(BTN_B)) {
+    } else if (gb.buttons.pressed(BTN_A)) {
         const Cell &piece = board[pSelX][pSelY];
         if (piece.player == curPlayer) {
             // make move
