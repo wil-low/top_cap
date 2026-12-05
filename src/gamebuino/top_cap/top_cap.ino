@@ -36,6 +36,7 @@ Cell board[BOARD_SIZE][BOARD_SIZE];
 uint8_t pSelX = 0;
 uint8_t pSelY = 0;
 uint8_t dirSel = 0;
+Player curPlayer = Player::P0;
 
 void setup() {
     gb.begin();
@@ -86,7 +87,7 @@ void drawBoard() {
             }
         }
     }
-    drawPieceSelection(Player::P0);
+    drawPieceSelection(curPlayer);
 }
 
 void drawBottle(Player player) {
@@ -106,6 +107,18 @@ void drawBottle(Player player) {
 }
 
 void drawPieceSelection(Player player) {
+    // whose turn is
+    gb.display.setColor(BLACK);
+    if (player == Player::P0) {
+        gb.display.cursorX = 4;
+        gb.display.cursorY = 41;
+        gb.display.print("P0");
+    } else {
+        gb.display.cursorX = 72;
+        gb.display.cursorY = 1;
+        gb.display.print("P1");
+    }
+
     const Cell &piece = board[pSelX][pSelY];
     bool ownPiece = piece.player == player;
 
@@ -137,32 +150,74 @@ void drawPieceSelection(Player player) {
                 }
             }
         }
+        // gb.display.cursorX = 0;
+        // gb.display.cursorY = 0;
+        // gb.display.print(piece.dir);
     }
 }
 
 void handlePieceSelection() {
     // Handle buttons when user is using the arrow cursor to navigate.
     if (gb.buttons.pressed(BTN_RIGHT)) {
-        if (pSelX < BOARD_SIZE - 1)
+        if (pSelX < BOARD_SIZE - 1) {
             ++pSelX;
+            adjustDirSel();
+        }
     } else if (gb.buttons.pressed(BTN_LEFT)) {
-        if (pSelX > 0)
+        if (pSelX > 0) {
             --pSelX;
+            adjustDirSel();
+        }
     } else if (gb.buttons.pressed(BTN_DOWN)) {
-        if (pSelY < BOARD_SIZE - 1)
+        if (pSelY < BOARD_SIZE - 1) {
             ++pSelY;
+            adjustDirSel();
+        }
     } else if (gb.buttons.pressed(BTN_UP)) {
-        if (pSelY > 0)
+        if (pSelY > 0) {
             --pSelY;
+            adjustDirSel();
+        }
     } else if (gb.buttons.pressed(BTN_A)) {
+        // select direction
+        dirSel = (dirSel + 1) % 8;
+        adjustDirSel();
     } else if (gb.buttons.pressed(BTN_B)) {
+        const Cell &piece = board[pSelX][pSelY];
+        if (piece.player == curPlayer) {
+            // make move
+            uint8_t dstX, dstY;
+            uint8_t dir = 1 << dirSel;
+            if ((piece.dir & dir) &&
+                relPos(pSelX, pSelY, static_cast<Direction>(dir),
+                       piece.distance, dstX, dstY)) {
+                board[dstX][dstY].player = piece.player;
+                board[pSelX][pSelY].player = Player::None;
+                updateValidMoves();
+                curPlayer = (curPlayer == Player::P0) ? Player::P1 : Player::P0;
+            }
+        }
+    }
+}
+
+void adjustDirSel() {
+    const Cell &piece = board[pSelX][pSelY];
+    if (piece.dir) {
+        uint8_t d = dirSel;
+        while (true) {
+            if (piece.dir & (1 << d)) {
+                dirSel = d;
+                break;
+            }
+            d = (d + 1) % 8;
+        }
     }
 }
 
 bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
-            uint8_t &dstX, uint8_t &dstY) {
-    dstX = srcX;
-    dstY = srcY;
+            uint8_t &outX, uint8_t &outY) {
+    int8_t dstX = srcX;
+    int8_t dstY = srcY;
     switch (dir) {
     case Direction::North:
         dstY -= distance;
@@ -193,21 +248,26 @@ bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
         dstY -= distance;
         break;
     }
-    return dstX >= 0 && dstX < BOARD_SIZE && dstY >= 0 && dstY < BOARD_SIZE;
+    bool isValid =
+        dstX >= 0 && dstX < BOARD_SIZE && dstY >= 0 && dstY < BOARD_SIZE;
+    if (isValid) {
+        outX = dstX;
+        outY = dstY;
+    }
+    return isValid;
 }
 
 void updateValidMoves() {
-    uint8_t dstX, dstY;
+    uint8_t dstX, dstY, dir;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
             Cell &piece = board[i][j];
             piece.distance = 0;
-            if (piece.player == Player::None) {
-                piece.dir = 0;
-            } else {
+            piece.dir = 0;
+            if (piece.player != Player::None) {
                 // check neighbours
                 for (uint8_t k = 0; k < 8; ++k) {
-                    uint8_t dir = 1 << k;
+                    dir = 1 << k;
                     if (relPos(i, j, static_cast<Direction>(dir), 1, dstX,
                                dstY)) {
                         if (board[dstX][dstY].player == Player::None)
@@ -216,21 +276,23 @@ void updateValidMoves() {
                             ++piece.distance;
                     }
                 }
-                // check valid directions after distance is known
-                for (uint8_t k = 0; k < 8; ++k) {
-                    uint8_t dir = 1 << k;
-                    if (piece.dir & dir) {
-                        for (uint8_t n = 2; n <= piece.distance; ++n) {
-                            if (relPos(i, j, static_cast<Direction>(dir), n,
-                                       dstX, dstY)) {
-                                if (board[dstX][dstY].player != Player::None) {
+                if (piece.distance > 1) {
+                    // check valid directions after distance is known
+                    for (uint8_t k = 0; k < 8; ++k) {
+                        dir = 1 << k;
+                        if (piece.dir & dir) {
+                            for (uint8_t n = 2; n <= piece.distance; ++n) {
+                                if (!relPos(i, j, static_cast<Direction>(dir),
+                                            n, dstX, dstY) ||
+                                    board[dstX][dstY].player != Player::None) {
                                     piece.dir &= ~dir; // invalid direction
                                     break;
                                 }
                             }
                         }
                     }
-                }
+                } else if (piece.distance == 0)
+                    piece.dir = 0;
             }
         }
     }
