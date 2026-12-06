@@ -24,11 +24,27 @@ enum class Direction : uint8_t {
     NorthWest = 1 << 7
 };
 
+enum class AI_Level : uint8_t {
+    Human = 0,
+    L1,
+    L2,
+    L3
+};
+
 struct Cell {
     Piece player;
     uint8_t distance; // exact move distance
     uint8_t dir;      // direction bitmask, distance-aware
     Cell() : player(Piece::None), distance(0), dir(0) {};
+};
+
+struct Player {
+    Piece id;
+    AI_Level level;
+    uint16_t games_won;
+    uint16_t games_total;
+    Player()
+        : id(Piece::P0), level(AI_Level::L1), games_won(0), games_total(0) {};
 };
 
 // 'bottle0', 8x8px
@@ -48,33 +64,22 @@ const uint8_t pos3[] PROGMEM = {/* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
                                 /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
 const uint8_t *startPos[] = {pos0, pos1, pos2, pos3};
 
-Gamebuino gb;
+struct GameState {
+    Cell board[BOARD_SIZE][BOARD_SIZE];
+    Piece curPlayer;
+    Player players[2];
+};
 
-Cell board[BOARD_SIZE][BOARD_SIZE];
+Gamebuino gb;
+GameState gameState;
 
 uint8_t pSelX = 0;
 uint8_t pSelY = 0;
 uint8_t dirSel = 0;
-Piece curPlayer = Piece::P0;
 
 void setup() {
     gb.begin();
-    board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
-    board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
-
-    auto p = startPos[1];
-    uint8_t x, y;
-    for (uint8_t i = 0; i < 4; ++i) {
-        x = pgm_read_byte(p++);
-        y = pgm_read_byte(p++);
-        board[x][y].player = Piece::P0;
-    }
-    for (uint8_t i = 0; i < 4; ++i) {
-        x = pgm_read_byte(p++);
-        y = pgm_read_byte(p++);
-        board[x][y].player = Piece::P1;
-    }
-    updateValidMoves();
+    initGame(1);
 }
 
 void loop() {
@@ -83,6 +88,35 @@ void loop() {
         handlePieceSelection();
         drawBoard();
     }
+}
+
+void initGame(uint8_t posIndex) {
+    pSelX = 0;
+    pSelY = 0;
+    dirSel = 0;
+    gameState.curPlayer = Piece::P0;
+
+    gameState.players[0].id = Piece::P0;
+    gameState.players[0].level = AI_Level::Human;
+    gameState.players[1].id = Piece::P1;
+    gameState.players[1].level = AI_Level::L1;
+
+    gameState.board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
+    gameState.board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
+
+    auto p = startPos[posIndex];
+    uint8_t x, y;
+    for (uint8_t i = 0; i < 4; ++i) {
+        x = pgm_read_byte(p++);
+        y = pgm_read_byte(p++);
+        gameState.board[x][y].player = Piece::P0;
+    }
+    for (uint8_t i = 0; i < 4; ++i) {
+        x = pgm_read_byte(p++);
+        y = pgm_read_byte(p++);
+        gameState.board[x][y].player = Piece::P1;
+    }
+    updateValidMoves(gameState);
 }
 
 void drawBoard() {
@@ -95,31 +129,34 @@ void drawBoard() {
                                  BOARD_Y + 1 + i * CELL_SIZE, CELL_SIZE - 2);
     }
 
-    gb.display.drawBitmap(BOARD_X, BOARD_Y + CELL_SIZE * (BOARD_SIZE - 1),
-                          spr_bottle0);
-    gb.display.drawBitmap(BOARD_X + CELL_SIZE * (BOARD_SIZE - 1), BOARD_Y,
-                          spr_bottle1);
-
     // pieces
     gb.display.setColor(BLACK);
 
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
-            const Cell &piece = board[i][j];
-            uint8_t x = BOARD_X + 1 + i * 8;
-            uint8_t y = BOARD_Y + 1 + j * 8;
-            if (piece.player != Piece::None) {
-                gb.display.drawFastHLine(x + 1, y, 4);
-                gb.display.drawFastHLine(x + 1, y + 5, 4);
-                gb.display.drawFastVLine(x, y + 1, 4);
-                gb.display.drawFastVLine(x + 5, y + 1, 4);
-            }
-            if (piece.player == Piece::P1) {
-                gb.display.fillRect(x + 1, y + 1, 4, 4);
+            const Cell &piece = gameState.board[i][j];
+            uint8_t x = BOARD_X + i * CELL_SIZE;
+            uint8_t y = BOARD_Y + j * CELL_SIZE;
+            switch (piece.player) {
+            case Piece::P0:
+            case Piece::P1:
+                gb.display.drawFastHLine(x + 2, y + 1, 4);
+                gb.display.drawFastHLine(x + 2, y + 6, 4);
+                gb.display.drawFastVLine(x + 1, y + 2, 4);
+                gb.display.drawFastVLine(x + 6, y + 2, 4);
+                if (piece.player == Piece::P1)
+                    gb.display.fillRect(x + 2, y + 2, 4, 4);
+                break;
+            case Piece::Bottle0:
+                gb.display.drawBitmap(x, y, spr_bottle0);
+                break;
+            case Piece::Bottle1:
+                gb.display.drawBitmap(x, y, spr_bottle1);
+                break;
             }
         }
     }
-    drawPieceSelection(curPlayer);
+    drawPieceSelection(gameState.curPlayer);
 }
 
 void drawPieceSelection(Piece player) {
@@ -135,7 +172,7 @@ void drawPieceSelection(Piece player) {
         gb.display.print("P1");
     }
 
-    const Cell &piece = board[pSelX][pSelY];
+    const Cell &piece = gameState.board[pSelX][pSelY];
     bool canSelect = (piece.player == player) && piece.dir;
 
     gb.display.setColor(canSelect ? GRAY : BLACK);
@@ -199,25 +236,26 @@ void handlePieceSelection() {
         dirSel = (dirSel + 1) % 8;
         adjustDirSel();
     } else if (gb.buttons.pressed(BTN_A)) {
-        const Cell &piece = board[pSelX][pSelY];
-        if (piece.player == curPlayer) {
+        const Cell &piece = gameState.board[pSelX][pSelY];
+        if (piece.player == gameState.curPlayer) {
             // make move
             uint8_t dstX, dstY;
             uint8_t dir = 1 << dirSel;
             if ((piece.dir & dir) &&
                 relPos(pSelX, pSelY, static_cast<Direction>(dir),
                        piece.distance, dstX, dstY)) {
-                board[dstX][dstY].player = piece.player;
-                board[pSelX][pSelY].player = Piece::None;
-                updateValidMoves();
-                curPlayer = (curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+                gameState.board[dstX][dstY].player = piece.player;
+                gameState.board[pSelX][pSelY].player = Piece::None;
+                updateValidMoves(gameState);
+                gameState.curPlayer =
+                    (gameState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
             }
         }
     }
 }
 
 void adjustDirSel() {
-    const Cell &piece = board[pSelX][pSelY];
+    const Cell &piece = gameState.board[pSelX][pSelY];
     if (piece.dir) {
         uint8_t d = dirSel;
         while (true) {
@@ -273,17 +311,17 @@ bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
     return isValid;
 }
 
-bool canMoveTo(uint8_t x, uint8_t y, Piece player) {
-    auto p = board[x][y].player;
+bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player) {
+    auto p = gs.board[x][y].player;
     return p == Piece::None || (player == Piece::P0 && p == Piece::Bottle1) ||
            (player == Piece::P1 && p == Piece::Bottle0);
 }
 
-void updateValidMoves() {
+void updateValidMoves(GameState &gs) {
     uint8_t dstX, dstY, dir;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
-            Cell &piece = board[i][j];
+            Cell &piece = gs.board[i][j];
             piece.distance = 0;
             piece.dir = 0;
             if (piece.player != Piece::None) {
@@ -292,9 +330,9 @@ void updateValidMoves() {
                     dir = 1 << k;
                     if (relPos(i, j, static_cast<Direction>(dir), 1, dstX,
                                dstY)) {
-                        if (canMoveTo(dstX, dstY, piece.player))
+                        if (canMoveTo(gs, dstX, dstY, piece.player))
                             piece.dir |= dir;
-                        auto p = board[dstX][dstY].player;
+                        auto p = gs.board[dstX][dstY].player;
                         if (p == Piece::P0 || p == Piece::P1)
                             ++piece.distance;
                     }
@@ -307,7 +345,7 @@ void updateValidMoves() {
                             for (uint8_t n = 2; n <= piece.distance; ++n) {
                                 if (!relPos(i, j, static_cast<Direction>(dir),
                                             n, dstX, dstY) ||
-                                    !canMoveTo(dstX, dstY, piece.player)) {
+                                    !canMoveTo(gs, dstX, dstY, piece.player)) {
                                     piece.dir &= ~dir; // invalid direction
                                     break;
                                 }
