@@ -14,14 +14,14 @@ enum class Piece : uint8_t {
 };
 
 enum class Direction : uint8_t {
-    North = 1 << 0,
-    NorthEast = 1 << 1,
-    East = 1 << 2,
-    SouthEast = 1 << 3,
-    South = 1 << 4,
-    SouthWest = 1 << 5,
-    West = 1 << 6,
-    NorthWest = 1 << 7
+    North = 0,
+    NorthEast,
+    East,
+    SouthEast,
+    South,
+    SouthWest,
+    West,
+    NorthWest
 };
 
 enum class AI_Level : uint8_t {
@@ -78,9 +78,11 @@ uint8_t pSelX = 0;
 uint8_t pSelY = 0;
 uint8_t dirSel = 0;
 
+uint8_t startPosition = 1;
+
 void setup() {
     gb.begin();
-    initGame(1);
+    initGame(startPosition);
 }
 
 void loop() {
@@ -102,6 +104,10 @@ void initGame(uint8_t posIndex) {
     gameState.players[0].level = AI_Level::Human;
     gameState.players[1].id = Piece::P1;
     gameState.players[1].level = AI_Level::L1;
+
+    for (uint8_t i = 0; i < BOARD_SIZE; ++i)
+        for (uint8_t j = 0; j < BOARD_SIZE; ++j)
+            gameState.board[i][j].player = Piece::None;
 
     gameState.board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
     gameState.board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
@@ -192,10 +198,9 @@ void drawPieceSelection(Piece player) {
         // draw valid moves
         uint8_t dstX, dstY;
         for (uint8_t k = 0; k < 8; ++k) {
-            uint8_t dir = 1 << k;
-            if ((piece.dir & dir) &&
-                relPos(pSelX, pSelY, static_cast<Direction>(dir),
-                       piece.distance, dstX, dstY)) {
+            if ((piece.dir & (1 << k)) &&
+                relPos(pSelX, pSelY, static_cast<Direction>(k), piece.distance,
+                       dstX, dstY)) {
                 x = BOARD_X + dstX * CELL_SIZE;
                 y = BOARD_Y + dstY * CELL_SIZE;
                 gb.display.fillRect(x + 3, y + 3, 2, 2);
@@ -215,6 +220,10 @@ void drawPieceSelection(Piece player) {
 
 void handlePieceSelection() {
     if (gameState.winner != Piece::None) {
+        if (gb.buttons.pressed(BTN_C)) {
+            // start new game
+            initGame(startPosition);
+        }
         return;
     }
 
@@ -257,9 +266,9 @@ bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
     if (piece.player == gs.curPlayer) {
         // make move
         uint8_t dstX, dstY;
-        uint8_t dir = 1 << direction;
-        if ((piece.dir & dir) && relPos(srcX, srcY, static_cast<Direction>(dir),
-                                        piece.distance, dstX, dstY)) {
+        if ((piece.dir & (1 << direction)) &&
+            relPos(srcX, srcY, static_cast<Direction>(direction),
+                   piece.distance, dstX, dstY)) {
             newState = gs;
             auto dstPlayer = newState.board[dstX][dstY].player;
             if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1)
@@ -349,11 +358,10 @@ void updateValidMoves(GameState &gs) {
             if (piece.player != Piece::None) {
                 // check neighbours
                 for (uint8_t k = 0; k < 8; ++k) {
-                    dir = 1 << k;
-                    if (relPos(i, j, static_cast<Direction>(dir), 1, dstX,
+                    if (relPos(i, j, static_cast<Direction>(k), 1, dstX,
                                dstY)) {
                         if (canMoveTo(gs, dstX, dstY, piece.player))
-                            piece.dir |= dir;
+                            piece.dir |= (1 << k);
                         auto p = gs.board[dstX][dstY].player;
                         if (p == Piece::P0 || p == Piece::P1)
                             ++piece.distance;
@@ -362,13 +370,12 @@ void updateValidMoves(GameState &gs) {
                 if (piece.distance > 1) {
                     // check valid directions after distance is known
                     for (uint8_t k = 0; k < 8; ++k) {
-                        dir = 1 << k;
-                        if (piece.dir & dir) {
+                        if (piece.dir & (1 << k)) {
                             for (uint8_t n = 2; n <= piece.distance; ++n) {
-                                if (!relPos(i, j, static_cast<Direction>(dir),
-                                            n, dstX, dstY) ||
+                                if (!relPos(i, j, static_cast<Direction>(k), n,
+                                            dstX, dstY) ||
                                     !canMoveTo(gs, dstX, dstY, piece.player)) {
-                                    piece.dir &= ~dir; // invalid direction
+                                    piece.dir &= ~(1 << k); // invalid direction
                                     break;
                                 }
                             }
