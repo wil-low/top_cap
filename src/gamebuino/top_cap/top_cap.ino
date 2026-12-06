@@ -51,8 +51,8 @@ struct Player {
 const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
                                     0x42, 0x42, 0x42, 0xbd, 0x42};
 // 'bottle1', 8x8px
-const byte spr_bottle1[] PROGMEM = {8,    8,    0xbd, 0x3c, 0xc3,
-                                    0xc3, 0xc3, 0xc3, 0x3c, 0xbd};
+const byte spr_bottle1[] PROGMEM = {8,    8,    0x7e, 0xbd, 0xc3,
+                                    0xc3, 0xc3, 0xc3, 0xbd, 0x7e};
 
 const uint8_t pos0[] PROGMEM = {/* P0: */ 0, 2, 1, 3, 2, 4, 3, 5,
                                 /* P1: */ 2, 0, 3, 1, 4, 2, 5, 3};
@@ -68,6 +68,7 @@ struct GameState {
     Cell board[BOARD_SIZE][BOARD_SIZE];
     Piece curPlayer;
     Player players[2];
+    Piece winner;
 };
 
 Gamebuino gb;
@@ -95,6 +96,7 @@ void initGame(uint8_t posIndex) {
     pSelY = 0;
     dirSel = 0;
     gameState.curPlayer = Piece::P0;
+    gameState.winner = Piece::None;
 
     gameState.players[0].id = Piece::P0;
     gameState.players[0].level = AI_Level::Human;
@@ -163,14 +165,16 @@ void drawPieceSelection(Piece player) {
     // whose turn is
     gb.display.setColor(BLACK);
     if (player == Piece::P0) {
-        gb.display.cursorX = 4;
+        gb.display.cursorX = 3;
         gb.display.cursorY = 41;
         gb.display.print("P0");
     } else {
-        gb.display.cursorX = 72;
+        gb.display.cursorX = 71;
         gb.display.cursorY = 1;
         gb.display.print("P1");
     }
+    if (gameState.winner == player)
+        gb.display.print("+");
 
     const Cell &piece = gameState.board[pSelX][pSelY];
     bool canSelect = (piece.player == player) && piece.dir;
@@ -210,6 +214,10 @@ void drawPieceSelection(Piece player) {
 }
 
 void handlePieceSelection() {
+    if (gameState.winner != Piece::None) {
+        return;
+    }
+
     // Handle buttons when user is using the arrow cursor to navigate.
     if (gb.buttons.pressed(BTN_RIGHT)) {
         if (pSelX < BOARD_SIZE - 1) {
@@ -236,22 +244,36 @@ void handlePieceSelection() {
         dirSel = (dirSel + 1) % 8;
         adjustDirSel();
     } else if (gb.buttons.pressed(BTN_A)) {
-        const Cell &piece = gameState.board[pSelX][pSelY];
-        if (piece.player == gameState.curPlayer) {
-            // make move
-            uint8_t dstX, dstY;
-            uint8_t dir = 1 << dirSel;
-            if ((piece.dir & dir) &&
-                relPos(pSelX, pSelY, static_cast<Direction>(dir),
-                       piece.distance, dstX, dstY)) {
-                gameState.board[dstX][dstY].player = piece.player;
-                gameState.board[pSelX][pSelY].player = Piece::None;
-                updateValidMoves(gameState);
-                gameState.curPlayer =
-                    (gameState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
-            }
+        GameState newState;
+        if (movePiece(gameState, pSelX, pSelY, dirSel, newState)) {
+            gameState = newState;
         }
     }
+}
+
+bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
+               uint8_t direction, GameState &newState) {
+    const Cell &piece = gs.board[srcX][srcY];
+    if (piece.player == gs.curPlayer) {
+        // make move
+        uint8_t dstX, dstY;
+        uint8_t dir = 1 << direction;
+        if ((piece.dir & dir) && relPos(srcX, srcY, static_cast<Direction>(dir),
+                                        piece.distance, dstX, dstY)) {
+            newState = gs;
+            auto dstPlayer = newState.board[dstX][dstY].player;
+            if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1)
+                newState.winner = newState.curPlayer;
+            else
+                newState.curPlayer =
+                    (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+            newState.board[dstX][dstY].player = piece.player;
+            newState.board[srcX][srcY].player = Piece::None;
+            updateValidMoves(newState);
+            return true;
+        }
+    }
+    return false;
 }
 
 void adjustDirSel() {
