@@ -47,6 +47,13 @@ struct Player {
         : id(Piece::P0), level(AI_Level::L1), games_won(0), games_total(0) {};
 };
 
+struct Move {
+    uint8_t srcX;
+    uint8_t srcY;
+    uint8_t dstX;
+    uint8_t dstY;
+};
+
 // 'bottle0', 8x8px
 const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
                                     0x42, 0x42, 0x42, 0xbd, 0x42};
@@ -69,6 +76,8 @@ struct GameState {
     Piece curPlayer;
     Player players[2];
     Piece winner;
+    uint8_t validMoveCount;
+    Move validMoves[4 * 8];
 };
 
 Gamebuino gb;
@@ -99,6 +108,7 @@ void initGame(uint8_t posIndex) {
     dirSel = 0;
     gameState.curPlayer = Piece::P0;
     gameState.winner = Piece::None;
+    gameState.validMoveCount = 0;
 
     gameState.players[0].id = Piece::P0;
     gameState.players[0].level = AI_Level::Human;
@@ -179,8 +189,12 @@ void drawPieceSelection(Piece player) {
         gb.display.cursorY = 1;
         gb.display.print("P1");
     }
-    if (gameState.winner == player)
-        gb.display.print("+");
+    if (gameState.winner != Piece::None) {
+        gb.display.cursorX = 71;
+        gb.display.cursorY = 41;
+        gb.display.print("W:");
+        gb.display.print(static_cast<uint8_t>(gameState.winner));
+    }
 
     const Cell &piece = gameState.board[pSelX][pSelY];
     bool canSelect = (piece.player == player) && piece.dir;
@@ -212,10 +226,10 @@ void drawPieceSelection(Piece player) {
                 }
             }
         }
-        // gb.display.cursorX = 0;
-        // gb.display.cursorY = 0;
-        // gb.display.print(piece.dir);
     }
+    gb.display.cursorX = 3;
+    gb.display.cursorY = 0;
+    gb.display.print(gameState.validMoveCount);
 }
 
 void handlePieceSelection() {
@@ -271,14 +285,23 @@ bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
                    piece.distance, dstX, dstY)) {
             newState = gs;
             auto dstPlayer = newState.board[dstX][dstY].player;
-            if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1)
-                newState.winner = newState.curPlayer;
-            else
+            if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1) {
+                // landed on opponent bottle
+                newState.winner = (newState.curPlayer == Piece::P0)
+                                      ? Piece::Bottle0
+                                      : Piece::Bottle1;
+            } else {
                 newState.curPlayer =
                     (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+            }
             newState.board[dstX][dstY].player = piece.player;
             newState.board[srcX][srcY].player = Piece::None;
             updateValidMoves(newState);
+            if (newState.validMoveCount == 0) {
+                // no valid moves for current player
+                newState.winner =
+                    (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+            }
             return true;
         }
     }
@@ -350,6 +373,7 @@ bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player) {
 
 void updateValidMoves(GameState &gs) {
     uint8_t dstX, dstY, dir;
+    gs.validMoveCount = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
             Cell &piece = gs.board[i][j];
@@ -383,6 +407,19 @@ void updateValidMoves(GameState &gs) {
                     }
                 } else if (piece.distance == 0)
                     piece.dir = 0;
+
+                // add to valid moves
+                if (piece.player == gs.curPlayer) {
+                    for (uint8_t k = 0; k < 8; ++k) {
+                        if (piece.dir & (1 << k)) {
+                            Move &m = gs.validMoves[gs.validMoveCount++];
+                            m.srcX = i;
+                            m.srcY = j;
+                            relPos(i, j, static_cast<Direction>(k),
+                                   piece.distance, m.dstX, m.dstY);
+                        }
+                    }
+                }
             }
         }
     }
