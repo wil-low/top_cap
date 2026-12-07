@@ -18,9 +18,13 @@ const uint8_t AI_DELAY_FRAMES = 30;
 const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
 
 // AI moves are animated by replaying the equivalent button presses, one
-// every AI_KEY_INTERVAL_FRAMES frames (~100 ms at 20 FPS): the cursor walks
-// to the piece, B cycles the direction, A confirms.
+// every AI_KEY_INTERVAL_FRAMES frames: the cursor walks to the piece, B
+// cycles the direction, A confirms.
 const uint8_t AI_KEY_INTERVAL_FRAMES = 6;
+
+// Piece slide animation: a confirmed move slides src→dst before it is
+// committed (0.5 s at 20 FPS).
+const uint8_t SLIDE_FRAMES = 10;
 
 // 'bottle0', 8x8px
 const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
@@ -51,6 +55,13 @@ uint8_t aiAnimDir = 0; // direction index to select with B
 uint8_t aiAnimBPresses = 0;
 uint8_t aiAnimTimer = 0;
 
+// Slide state: gameState stays untouched while the piece slides; slideState
+// (the state after the move) is committed when the animation ends.
+bool slideActive = false;
+Move slideMove;
+GameState slideState;
+uint8_t slideFrame = 0;
+
 void setup() {
     gb.begin();
     srand(gb.frameCount);
@@ -60,16 +71,25 @@ void setup() {
 void loop() {
     // Main loop.
     if (gb.update()) {
-        switch (phase) {
-        case Phase::HumanTurn:
-            handleHumanTurn();
-            break;
-        case Phase::AiTurn:
-            handleAiTurn();
-            break;
-        case Phase::GameOver:
-            handleGameOver();
-            break;
+        if (slideActive) {
+            // a confirmed move slides into place before it is committed
+            if (++slideFrame >= SLIDE_FRAMES) {
+                slideActive = false;
+                gameState = slideState;
+                advanceTurn();
+            }
+        } else {
+            switch (phase) {
+            case Phase::HumanTurn:
+                handleHumanTurn();
+                break;
+            case Phase::AiTurn:
+                handleAiTurn();
+                break;
+            case Phase::GameOver:
+                handleGameOver();
+                break;
+            }
         }
         drawBoard();
     }
@@ -83,6 +103,7 @@ void initGame(uint8_t posIndex) {
     gameState.winner = Piece::None;
     validMoveCount = 0;
     gameOverFrames = 0;
+    slideActive = false;
 
     players[0].id = Piece::P0;
     players[0].level = AI_Level::Human;
@@ -109,6 +130,27 @@ void advanceTurn() {
     }
 }
 
+// Draw a single piece at pixel position (x, y).
+void drawPiece(Piece player, uint8_t x, uint8_t y) {
+    switch (player) {
+    case Piece::P0:
+    case Piece::P1:
+        gb.display.drawFastHLine(x + 2, y + 1, 4);
+        gb.display.drawFastHLine(x + 2, y + 6, 4);
+        gb.display.drawFastVLine(x + 1, y + 2, 4);
+        gb.display.drawFastVLine(x + 6, y + 2, 4);
+        if (player == Piece::P1)
+            gb.display.fillRect(x + 2, y + 2, 4, 4);
+        break;
+    case Piece::Bottle0:
+        gb.display.drawBitmap(x, y, spr_bottle0);
+        break;
+    case Piece::Bottle1:
+        gb.display.drawBitmap(x, y, spr_bottle1);
+        break;
+    }
+}
+
 void drawBoard() {
     gb.display.setColor(BLACK);
 
@@ -124,27 +166,23 @@ void drawBoard() {
 
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
-            const Cell &piece = gameState.board[i][j];
-            uint8_t x = BOARD_X + i * CELL_SIZE;
-            uint8_t y = BOARD_Y + j * CELL_SIZE;
-            switch (piece.player) {
-            case Piece::P0:
-            case Piece::P1:
-                gb.display.drawFastHLine(x + 2, y + 1, 4);
-                gb.display.drawFastHLine(x + 2, y + 6, 4);
-                gb.display.drawFastVLine(x + 1, y + 2, 4);
-                gb.display.drawFastVLine(x + 6, y + 2, 4);
-                if (piece.player == Piece::P1)
-                    gb.display.fillRect(x + 2, y + 2, 4, 4);
-                break;
-            case Piece::Bottle0:
-                gb.display.drawBitmap(x, y, spr_bottle0);
-                break;
-            case Piece::Bottle1:
-                gb.display.drawBitmap(x, y, spr_bottle1);
-                break;
-            }
+            if (slideActive && i == slideMove.srcX && j == slideMove.srcY)
+                continue; // the sliding piece is drawn at its position
+            drawPiece(gameState.board[i][j].player, BOARD_X + i * CELL_SIZE,
+                      BOARD_Y + j * CELL_SIZE);
         }
+    }
+
+    if (slideActive) {
+        // slide src→dst with ease-in/out
+        float t = (float)(slideFrame + 1) / SLIDE_FRAMES;
+        t = t * t * (3.0f - 2.0f * t);
+        float fx = slideMove.srcX + t * (slideMove.dstX - slideMove.srcX);
+        float fy = slideMove.srcY + t * (slideMove.dstY - slideMove.srcY);
+        uint8_t x = BOARD_X + (int)(fx * CELL_SIZE + 0.5f);
+        uint8_t y = BOARD_Y + (int)(fy * CELL_SIZE + 0.5f);
+        drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x,
+                  y);
     }
     drawPieceSelection(gameState.curPlayer);
 }
@@ -227,6 +265,15 @@ void drawPieceSelection(Piece player) {
     }
 }
 
+// Start the slide animation for a confirmed move; slideState is committed
+// when the animation ends.
+void startSlide(const Move &m, const GameState &newState) {
+    slideMove = m;
+    slideState = newState;
+    slideFrame = 0;
+    slideActive = true;
+}
+
 // Handle one button press, shared by human input and the AI move animation.
 void pressButton(uint8_t btn) {
     switch (btn) {
@@ -261,10 +308,9 @@ void pressButton(uint8_t btn) {
         break;
     case BTN_A: {
         GameState newState;
-        if (movePiece(gameState, pSelX, pSelY, dirSel, newState)) {
-            gameState = newState;
-            advanceTurn();
-        }
+        Move m;
+        if (movePiece(gameState, pSelX, pSelY, dirSel, newState, &m))
+            startSlide(m, newState);
         break;
     }
     }

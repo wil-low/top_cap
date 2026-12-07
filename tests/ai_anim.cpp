@@ -1,8 +1,8 @@
 // AI move animation regression test: mirrors the sketch's input handling
-// (pressButton/adjustDirSel/handleAiTurn and the animation state machine
-// from top_cap.ino) against core.cpp, then plays full games with the bot's
-// moves replayed through the animation. Fails if the animation stalls or a
-// game does not finish.
+// (pressButton/adjustDirSel/handleAiTurn, the button-press animation and the
+// piece slide state machine from top_cap.ino) against core.cpp, then plays
+// full games with the bot's moves replayed through the animations. Fails if
+// an animation stalls or a game does not finish.
 //
 // Build/run via run.sh, or:
 //   g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
@@ -26,7 +26,8 @@ enum class Phase : uint8_t {
     GameOver
 };
 const uint8_t AI_DELAY_FRAMES = 30;
-const uint8_t AI_KEY_INTERVAL_FRAMES = 2;
+const uint8_t AI_KEY_INTERVAL_FRAMES = 6;
+const uint8_t SLIDE_FRAMES = 10;
 
 // --- sketch state (mirrors top_cap.ino) ---
 GameState gameState;
@@ -41,6 +42,11 @@ uint8_t aiAnimIdx = 0;
 uint8_t aiAnimDir = 0;
 uint8_t aiAnimBPresses = 0;
 uint8_t aiAnimTimer = 0;
+
+bool slideActive = false;
+Move slideMove;
+GameState slideState;
+uint8_t slideFrame = 0;
 
 // --- logic mirrored from top_cap.ino; keep in sync ---
 
@@ -68,6 +74,8 @@ void advanceTurn() {
         phase = Phase::HumanTurn;
     }
 }
+
+void startSlide(const Move &m, const GameState &newState);
 
 void pressButton(uint8_t btn) {
     switch (btn) {
@@ -101,13 +109,19 @@ void pressButton(uint8_t btn) {
         break;
     case BTN_A: {
         GameState newState;
-        if (movePiece(gameState, pSelX, pSelY, dirSel, newState)) {
-            gameState = newState;
-            advanceTurn();
-        }
+        Move m;
+        if (movePiece(gameState, pSelX, pSelY, dirSel, newState, &m))
+            startSlide(m, newState);
         break;
     }
     }
+}
+
+void startSlide(const Move &m, const GameState &newState) {
+    slideMove = m;
+    slideState = newState;
+    slideFrame = 0;
+    slideActive = true;
 }
 
 uint8_t moveDir(const GameState &gs, const Move &m) {
@@ -196,6 +210,14 @@ static int playGame(int posIndex, AI_Level botLevel) {
         if (++frames > 500000) {
             printf("FAIL: game %d did not finish in 500000 frames\n", posIndex);
             return 0;
+        }
+        if (slideActive) {
+            if (++slideFrame >= SLIDE_FRAMES) {
+                slideActive = false;
+                gameState = slideState;
+                advanceTurn();
+            }
+            continue;
         }
         if (phase == Phase::HumanTurn) {
             aiFrames = 0;

@@ -8,10 +8,10 @@ is compiled directly by these tests — the same code the sketch runs.
 
 - `ai_matrix.cpp` — plays `AI_Level` (ai side) vs `AI_Level` (opponent) for
   N games across the four start layouts; reports wins/losses/stalemates.
-- `ai_anim.cpp` — regression test for the sketch's AI move animation: mirrors
-  the input handling and animation state machine from `top_cap.ino` against
-  `core.cpp` and plays full games with bot moves replayed as button presses;
-  fails on stalls. Keep the mirrored code in sync with the sketch.
+- `ai_anim.cpp` — regression test for the sketch's move animations: mirrors
+  the input handling, button-press animation and piece slide state machine
+  from `top_cap.ino` against `core.cpp` and plays full games with bot moves
+  replayed; fails on stalls. Keep the mirrored code in sync with the sketch.
 - `run.sh` — build `ai_matrix`/`ai_anim` against the sketch's `core.cpp`,
   run `ai_anim`, then the matrix.
 

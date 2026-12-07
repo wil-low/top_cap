@@ -96,8 +96,10 @@ bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
 bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player);
 void updateValidMoves(GameState &gs);
 void applyMove(const GameState &gs, const Move &m, GameState &newState);
+// outMove (optional): the move that was applied, for UI animation.
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
-               uint8_t direction, GameState &newState);
+               uint8_t direction, GameState &newState,
+               Move *outMove = 0);
 
 // AI.
 bool isAi(Piece player);

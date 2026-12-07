@@ -98,7 +98,13 @@ implement the setup variant from rules.md plus one alternate.
   the move, sets `winner` on bottle capture or (if no legal moves remain)
   defeat, flips `curPlayer`, and runs `updateValidMoves`.
 - `movePiece()` — human-facing wrapper: validates the selected piece and
-  direction, then delegates to `applyMove`.
+  direction, then delegates to `applyMove`. Optional `outMove` returns the
+  applied `Move` for the UI.
+
+A confirmed move is shown as a slide animation (0.5 s, ease-in/out) before
+it is committed: `gameState` stays untouched while the piece slides, the
+post-move state is held aside and committed (with `advanceTurn()`) when the
+slide ends; input is ignored during the slide.
 
 ## AI
 

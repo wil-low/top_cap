@@ -271,7 +271,7 @@ Move aiMinimax4(const GameState &gs) {
 }
 
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
-               uint8_t direction, GameState &newState) {
+               uint8_t direction, GameState &newState, Move *outMove) {
     const Cell &piece = gs.board[srcX][srcY];
     if (piece.player == gs.curPlayer) {
         uint8_t dstX, dstY;
@@ -280,6 +280,8 @@ bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
                    piece.distance, dstX, dstY)) {
             Move m = {srcX, srcY, dstX, dstY};
             applyMove(gs, m, newState);
+            if (outMove)
+                *outMove = m;
             return true;
         }
     }
