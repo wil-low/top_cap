@@ -183,9 +183,11 @@ float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                 float alpha, float beta, Piece rootColor) {
     if (depth == 0)
         return aiEvaluate(board, rootColor);
+    // ply number of the moves made at this node (the root move was ply 1)
+    const uint8_t ply = AI_MAX_DEPTH - depth + 1;
     if (validMoveCount == 0) {
         // current player has no legal moves: already defeated
-        return maximizing ? -AI_INF : AI_INF;
+        return winScore(false, ply, !maximizing);
     }
 
     // Snapshot this node's move list (the globals hold the child lists after
@@ -218,8 +220,10 @@ float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
         GameState cloned;
         applyMove(board, moves[i], cloned);
         if (cloned.winner != Piece::None) {
-            // the mover captured the target bottle
-            return board.curPlayer == rootColor ? AI_INF : -AI_INF;
+            // the mover ended the game: capture or stalemate win
+            bool capture = (cloned.winner == Piece::Bottle0 ||
+                            cloned.winner == Piece::Bottle1);
+            return winScore(capture, ply, board.curPlayer == rootColor);
         }
         float score =
             aiMinimax(cloned, depth - 1, !maximizing, alpha, beta, rootColor);
@@ -256,7 +260,10 @@ Move aiMinimax4(const GameState &gs) {
         applyMove(gs, moves[i], cloned);
         float score;
         if (cloned.winner != Piece::None)
-            score = AI_INF; // immediate win
+            // immediate win: capture beats stalemate, both beat later wins
+            score = winScore(cloned.winner == Piece::Bottle0 ||
+                                 cloned.winner == Piece::Bottle1,
+                             1, true);
         else
             score = aiMinimax(cloned, AI_MAX_DEPTH - 1, false, alpha, beta,
                               rootColor);

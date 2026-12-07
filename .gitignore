@@ -2,3 +2,4 @@ bin/
 build/
 tests/ai_matrix
 tests/ai_anim
+tests/ai_capture

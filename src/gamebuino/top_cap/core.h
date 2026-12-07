@@ -37,7 +37,22 @@ enum class AI_Level : uint8_t {
     L4
 };
 
-const float AI_INF = 1e9f;
+const float AI_INF = 1e6f;
+// Win scores: capturing the base ranks above a win by leaving the opponent
+// without moves (AI_WIN_STUCK), and winning sooner ranks above winning
+// later (AI_WIN_PLY_PENALTY per ply). Penalties stay far below AI_INF and
+// far above any finite evaluation, so wins always dominate normal scores.
+const float AI_WIN_STUCK = AI_INF - 10000.0f;
+const float AI_WIN_PLY_PENALTY = 100.0f;
+
+// Win score for the root player: `capture` selects base capture vs. stalemate
+// win, `ply` is the move number that achieves it (1 = immediate), and
+// `rootWins` flips the sign when the root player loses.
+inline float winScore(bool capture, uint8_t ply, bool rootWins) {
+    float score =
+        (capture ? AI_INF : AI_WIN_STUCK) - (float)(ply - 1) * AI_WIN_PLY_PENALTY;
+    return rootWins ? score : -score;
+}
 // Depth 4 (1 root move + 3 in minimax). Fits in 2 KB SRAM only because
 // GameState is a lean 74-byte clone (players/validMoves live outside it)
 // and Move packs to 2 bytes.

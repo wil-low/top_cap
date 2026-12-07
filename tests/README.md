@@ -12,8 +12,10 @@ is compiled directly by these tests — the same code the sketch runs.
   the input handling, button-press animation and piece slide state machine
   from `top_cap.ino` against `core.cpp` and plays full games with bot moves
   replayed; fails on stalls. Keep the mirrored code in sync with the sketch.
-- `run.sh` — build `ai_matrix`/`ai_anim` against the sketch's `core.cpp`,
-  run `ai_anim`, then the matrix.
+- `ai_capture.cpp` — regression: L4 must prefer capturing the base over an
+  equally fast forced win (position observed in a real game).
+- `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture` against the sketch's
+  `core.cpp`, run `ai_capture`, `ai_anim`, then the matrix.
 
 ## Usage
 
