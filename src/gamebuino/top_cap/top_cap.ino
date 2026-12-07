@@ -45,21 +45,21 @@ uint8_t pSelX = 0;
 uint8_t pSelY = 0;
 uint8_t dirSel = 0;
 
-uint8_t startPosition = 1;
+uint8_t startPosition = 0;
 Phase phase = Phase::Setup;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (overlay blink)
 
 // Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION) and the selected
-// choice per row. Defaults match the old hardcoded game (P0 human, P1 L4,
-// layout 1). P1 can only be an AI level; P0 may be Human.
+// choice per row. Defaults: P0 human, P1 L4, layout 0. P1 can only be an
+// AI level; P0 may be Human.
 const char *const p0Choices[] = {"H", "1", "2", "3", "4"};
 const char *const p1Choices[] = {"1", "2", "3", "4"};
 const char *const posChoices[] = {"0", "1", "2", "3"};
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;
-uint8_t posSel = 1;
+uint8_t posSel = 0;
 
 // AI move animation: walk the cursor to the piece, then press B until the
 // direction is selected, then confirm with A.
@@ -499,7 +499,7 @@ void drawSetupRow(uint8_t y, bool active, const char *label,
     // the "> " / "  " prefix provides the indent; all rows start at x = 0
     gb.display.cursorX = 0;
     gb.display.cursorY = y;
-    gb.display.print(active ? "> " : "  ");
+    gb.display.print(active ? "\20 " : "  ");
     gb.display.print(label);
     gb.display.print(": ");
     for (uint8_t i = 0; i < count; ++i) {
@@ -523,15 +523,15 @@ void drawSetup() {
     gb.display.cursorX = (LCDWIDTH - 11 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 0;
     gb.display.print("GAME SETUP");
-    drawSetupRow(9, setupRow == 0, "P0", p0Choices,
+    drawSetupRow(9, setupRow == 0, "PLAYER 0", p0Choices,
                  sizeof(p0Choices) / sizeof(p0Choices[0]), p0Sel);
-    drawSetupRow(16, setupRow == 1, "P1", p1Choices,
+    drawSetupRow(18, setupRow == 1, "PLAYER 1", p1Choices,
                  sizeof(p1Choices) / sizeof(p1Choices[0]), p1Sel);
-    drawSetupRow(23, setupRow == 2, "POSITION", posChoices,
+    drawSetupRow(27, setupRow == 2, "POSITION", posChoices,
                  sizeof(posChoices) / sizeof(posChoices[0]), posSel);
     gb.display.cursorX = (LCDWIDTH - 15 * gb.display.fontWidth) / 2;
-    gb.display.cursorY = 32;
-    gb.display.print("PRESS A TO PLAY");
+    gb.display.cursorY = 38;
+    gb.display.print("PRESS \25 TO PLAY");
 }
 
 void adjustDirSel() {
