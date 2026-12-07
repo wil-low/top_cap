@@ -220,7 +220,7 @@ void drawBoard() {
 // 3x2 AI level badge rows (bit 0..2 = left..right pixel); the black pixel
 // count equals the level number (L1 = 1 pixel ... L4 = 4 pixels).
 // Indexed [row][level-1]; Human gets no badge.
-static const uint8_t LEVEL_BADGE[2][4] = {{0, 0, 0, 2}, {2, 5, 7, 7}};
+static const uint8_t LEVEL_BADGE[2][4] = {{0, 0, 2, 2}, {2, 5, 5, 7}};
 
 // Draw a 3x2 AI level badge with its top-left corner at (x, y).
 void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
