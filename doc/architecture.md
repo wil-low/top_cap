@@ -86,6 +86,9 @@ implement the setup variant from rules.md plus one alternate.
 - `initGame()` computes the starting phase from the levels picked on the
   setup screen; `enterSetup()` (triggered by BTN_C anywhere on the board)
   returns to `Setup` and cancels any running move animations.
+- In AI-vs-AI games (`players[0]` is not Human), the game restarts
+  automatically with the same setup after the game-over overlay has blinked
+  5 times (~10 s); BTN_C still interrupts to the setup screen.
 
 ## Move Engine
 

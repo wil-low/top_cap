@@ -18,6 +18,10 @@ const uint8_t AI_DELAY_FRAMES = 30;
 // on a 1 s cadence so the final board position stays visible too.
 const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
 
+// AI-vs-AI games restart automatically after the overlay has blinked this
+// many times (one blink = 1 s shown + 1 s hidden), keeping the setup.
+const uint8_t AI_RESTART_BLINKS = 5;
+
 // AI moves are animated by replaying the equivalent button presses, one
 // every AI_KEY_INTERVAL_FRAMES frames: the cursor walks to the piece, B
 // cycles the direction, A confirms.
@@ -428,6 +432,11 @@ void handleAiTurn() {
 
 void handleGameOver() {
     ++gameOverFrames;
+    // when P0 is an AI, restart with the same setup after the blinks
+    if (players[0].level != AI_Level::Human &&
+        gameOverFrames >= AI_RESTART_BLINKS * 2 * OVERLAY_PERIOD_FRAMES) {
+        initGame(startPosition);
+    }
 }
 
 // Leave the board and return to the setup screen, cancelling any running
