@@ -52,10 +52,12 @@ uint16_t gameOverFrames = 0; // frames since game over (overlay blink)
 
 // Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION) and the selected
 // choice per row. Defaults: P0 human, P1 L4, layout 0. P1 can only be an
-// AI level; P0 may be Human.
-const char *const p0Choices[] = {"H", "1", "2", "3", "4"};
-const char *const p1Choices[] = {"1", "2", "3", "4"};
-const char *const posChoices[] = {"0", "1", "2", "3"};
+// AI level; P0 may be Human. All choices are 1-char, packed in a string
+// (no per-choice pointer).
+#define NUM_CHOICES(a) (sizeof(a) - 1)
+const char p0Choices[] = "H1234";
+const char p1Choices[] = "1234";
+const char posChoices[] = "0123";
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;
@@ -473,15 +475,15 @@ void adjustSetupSel(int delta) {
     switch (setupRow) {
     case 0:
         sel = &p0Sel;
-        maxSel = sizeof(p0Choices) / sizeof(p0Choices[0]) - 1;
+        maxSel = NUM_CHOICES(p0Choices) - 1;
         break;
     case 1:
         sel = &p1Sel;
-        maxSel = sizeof(p1Choices) / sizeof(p1Choices[0]) - 1;
+        maxSel = NUM_CHOICES(p1Choices) - 1;
         break;
     default:
         sel = &posSel;
-        maxSel = sizeof(posChoices) / sizeof(posChoices[0]) - 1;
+        maxSel = NUM_CHOICES(posChoices) - 1;
         break;
     }
     int v = *sel + delta;
@@ -495,7 +497,7 @@ void adjustSetupSel(int delta) {
 // Draw one setup row at y: a ">" cursor when active, and the choice list
 // with the current choice inverted.
 void drawSetupRow(uint8_t y, bool active, const char *label,
-                  const char *const *choices, uint8_t count, uint8_t sel) {
+                  const char *choices, uint8_t count, uint8_t sel) {
     // the "> " / "  " prefix provides the indent; all rows start at x = 0
     gb.display.cursorX = 0;
     gb.display.cursorY = y;
@@ -524,11 +526,11 @@ void drawSetup() {
     gb.display.cursorY = 0;
     gb.display.print("GAME SETUP");
     drawSetupRow(9, setupRow == 0, "PLAYER 0", p0Choices,
-                 sizeof(p0Choices) / sizeof(p0Choices[0]), p0Sel);
+                 NUM_CHOICES(p0Choices), p0Sel);
     drawSetupRow(18, setupRow == 1, "PLAYER 1", p1Choices,
-                 sizeof(p1Choices) / sizeof(p1Choices[0]), p1Sel);
+                 NUM_CHOICES(p1Choices), p1Sel);
     drawSetupRow(27, setupRow == 2, "POSITION", posChoices,
-                 sizeof(posChoices) / sizeof(posChoices[0]), posSel);
+                 NUM_CHOICES(posChoices), posSel);
     gb.display.cursorX = (LCDWIDTH - 15 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 38;
     gb.display.print("PRESS \25 TO PLAY");
