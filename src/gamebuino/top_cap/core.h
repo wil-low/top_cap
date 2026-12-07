@@ -37,21 +37,24 @@ enum class AI_Level : uint8_t {
     L4
 };
 
-const float AI_INF = 1e6f;
+// All AI scores are int16_t — no floats anywhere (the ATmega328 has no FPU
+// and software float math is slow). Evaluation is in 1/16-point units
+// (|eval| <= 8 * 880 = 7040); win scores stay far above that.
+const int16_t AI_INF = 20000;
 // Win scores: capturing the base ranks above a win by leaving the opponent
 // without moves (AI_WIN_STUCK), and winning sooner ranks above winning
-// later (AI_WIN_PLY_PENALTY per ply). Penalties stay far below AI_INF and
-// far above any finite evaluation, so wins always dominate normal scores.
-const float AI_WIN_STUCK = AI_INF - 10000.0f;
-const float AI_WIN_PLY_PENALTY = 100.0f;
+// later (AI_WIN_PLY_PENALTY per ply, ply <= AI_MAX_DEPTH). Smallest win
+// score is AI_INF - 4000 - 300 = 15700, still above any evaluation.
+const int16_t AI_WIN_STUCK = AI_INF - 4000;
+const int16_t AI_WIN_PLY_PENALTY = 100;
 
 // Win score for the root player: `capture` selects base capture vs. stalemate
 // win, `ply` is the move number that achieves it (1 = immediate), and
 // `rootWins` flips the sign when the root player loses.
-inline float winScore(bool capture, uint8_t ply, bool rootWins) {
-    float score =
-        (capture ? AI_INF : AI_WIN_STUCK) - (float)(ply - 1) * AI_WIN_PLY_PENALTY;
-    return rootWins ? score : -score;
+inline int16_t winScore(bool capture, uint8_t ply, bool rootWins) {
+    int16_t score = (capture ? AI_INF : AI_WIN_STUCK) -
+                    (int16_t)((ply - 1) * AI_WIN_PLY_PENALTY);
+    return rootWins ? score : (int16_t)-score;
 }
 // Depth 4 (1 root move + 3 in minimax). Fits in 2 KB SRAM only because
 // GameState is a lean 74-byte clone (players/validMoves live outside it)
@@ -121,13 +124,15 @@ bool isAi(Piece player);
 Move aiSelectMove(const GameState &gs);
 void targetBottle(Piece player, uint8_t &bx, uint8_t &by);
 uint8_t chebyshevDist(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
-float straightLen(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
+// Straight-line distance in 1/16-cell units (integer sqrt).
+int16_t straightLen16(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
 Move aiRandom(const GameState &gs);
 Move aiGreedy(const GameState &gs);
 Move aiMinimax1(const GameState &gs);
-float aiEvaluate(const GameState &gs, Piece rootColor);
-float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
-                float alpha, float beta, Piece rootColor);
+// Evaluation in 1/16-point units (see EVAL_VALUE in core.cpp).
+int16_t aiEvaluate(const GameState &gs, Piece rootColor);
+int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
+                  int16_t alpha, int16_t beta, Piece rootColor);
 Move aiMinimax4(const GameState &gs);
 
 #endif // TOP_CAP_CORE_H

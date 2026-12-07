@@ -3,8 +3,8 @@
 ## Overview
 
 Four AI difficulty levels, each progressively smarter. All operate on the
-`GameState` struct in `src/gamebuino/top_cap/top_cap.ino` and return `Move`
-objects (`{srcX, srcY, dstX, dstY}`).
+`GameState` struct in `src/gamebuino/top_cap/core.h`/`core.cpp` and return
+`Move` objects (`{srcX, srcY, dstX, dstY}`).
 
 Valid moves are not queried on demand: `updateValidMoves(gameState)` fills
 the globals `validMoves` / `validMoveCount` for `gameState.curPlayer` after
@@ -23,6 +23,22 @@ Bottle corners are fixed positions: `Piece::Bottle0` at `(0, BOARD_SIZE - 1)`
 and `Piece::Bottle1` at `(BOARD_SIZE - 1, 0)`. P0 controls the caps nearest
 `Bottle0` and targets `Bottle1`; P1 vice versa. Landing on the opponent's
 bottle sets `gameState.winner` and ends the game.
+
+## Fixed-point scores
+
+All AI scores are `int16_t` — the ATmega328 has no FPU and software float
+math (including `sqrt`) is slow. The pseudocode below is written with
+floats for clarity; the implementation scales by 16:
+
+- **L4 evaluation** works in 1/16-point units via a lookup table
+  (`EVAL_VALUE` in `core.cpp`): `round(10/(d+1)) * 16`, plus an 800-unit
+  (50-point) adjacency bonus when `d == 1`. `|eval| <= 8 * 880 = 7040`.
+- **L3 scores** use 1/16-cell units: `straightLen16` computes the Euclidean
+distance with an integer square root, and `worst * 0.5` becomes `worst * 8`.
+- **Win scores**: `AI_INF = 20000`; `winScore(capture, ply, rootWins)` ranks
+  a base capture (`AI_INF`) above a stalemate win (`AI_WIN_STUCK =
+  AI_INF - 4000`), and each ply of delay costs `AI_WIN_PLY_PENALTY = 100`.
+  The smallest win score (15700) still dominates any evaluation.
 
 ## Level 1 — Random *(implemented)*
 

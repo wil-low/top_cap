@@ -174,15 +174,19 @@ void drawBoard() {
     }
 
     if (slideActive) {
-        // slide src→dst with ease-in/out
-        float t = (float)(slideFrame + 1) / SLIDE_FRAMES;
-        t = t * t * (3.0f - 2.0f * t);
-        float fx = slideMove.srcX + t * (slideMove.dstX - slideMove.srcX);
-        float fy = slideMove.srcY + t * (slideMove.dstY - slideMove.srcY);
-        uint8_t x = BOARD_X + (int)(fx * CELL_SIZE + 0.5f);
-        uint8_t y = BOARD_Y + (int)(fy * CELL_SIZE + 0.5f);
-        drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x,
-                  y);
+        // slide src→dst with ease-in/out, fixed-point (Q8): smoothstep
+        // t²(3−2t); intermediates stay within 16 bits since t < 256
+        uint16_t t = (uint16_t)(slideFrame + 1) * 256 / SLIDE_FRAMES;
+        if (t > 255)
+            t = 255;
+        uint16_t e = (uint16_t)(((t * t) >> 8) * (768 - 2 * t) >> 8);
+        int dx = (int)slideMove.dstX - (int)slideMove.srcX;
+        int dy = (int)slideMove.dstY - (int)slideMove.srcY;
+        int xoff = (dx * CELL_SIZE * (int)e + 128) >> 8;
+        int yoff = (dy * CELL_SIZE * (int)e + 128) >> 8;
+        uint8_t x = (uint8_t)(BOARD_X + slideMove.srcX * CELL_SIZE + xoff);
+        uint8_t y = (uint8_t)(BOARD_Y + slideMove.srcY * CELL_SIZE + yoff);
+        drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x, y);
     }
     drawPieceSelection(gameState.curPlayer);
 }
@@ -219,10 +223,10 @@ void drawPieceSelection(Piece player) {
                                  : "RIVAL STUCK";
         uint8_t cx = BOARD_X + BOARD_SIZE * CELL_SIZE / 2;
         gb.display.cursorY = ty;
-        gb.display.cursorX = cx - 3 * gb.display.fontWidth; // "P<n> WIN:"
+        gb.display.cursorX = cx - 3 * gb.display.fontWidth; // "P<n> WINS"
         gb.display.print("P");
         gb.display.print(static_cast<uint8_t>(num));
-        gb.display.print(" WIN:");
+        gb.display.print(" WINS");
         gb.display.cursorY += gb.display.fontHeight;
         gb.display.cursorX = cx - (strlen(reason) * gb.display.fontWidth) / 2;
         gb.display.print(reason);

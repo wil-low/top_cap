@@ -1,5 +1,4 @@
 #include "core.h"
-#include <math.h>
 #include <stdlib.h>
 
 Player players[2];
@@ -86,11 +85,17 @@ uint8_t chebyshevDist(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
     return dx > dy ? dx : dy;
 }
 
-// Straight-line (Euclidean) distance between two cells.
-float straightLen(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
+// Straight-line (Euclidean) distance between two cells in 1/16-cell units
+// (integer sqrt). Coordinates fit the board, so dx*dx + dy*dy <= 50 and
+// the result <= 113.
+int16_t straightLen16(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
     int dx = (int)x0 - (int)x1;
     int dy = (int)y0 - (int)y1;
-    return sqrt((float)(dx * dx + dy * dy));
+    int s = (dx * dx + dy * dy) << 8; // sqrt scaled by 16 (16^2 = 256)
+    int r = 0;
+    while ((r + 1) * (r + 1) <= s)
+        ++r;
+    return (int16_t)r;
 }
 
 // AI Level 1: uniform random selection among all valid moves.
@@ -123,7 +128,7 @@ Move aiMinimax1(const GameState &gs) {
     uint8_t oppX, oppY;
     targetBottle(gs.curPlayer, oppX, oppY);
     Move bestMove = validMoves[0];
-    float bestScore = -AI_INF;
+    int16_t bestScore = -AI_INF;
     for (uint8_t i = 0; i < validMoveCount; ++i) {
         const Move &m = validMoves[i];
         GameState boardCopy;
@@ -133,20 +138,21 @@ Move aiMinimax1(const GameState &gs) {
             return m;
         }
         // opponent's best greedy reply: minimal distance to their own bottle
-        float worst = 0.0f;
+        int16_t worst = 0;
         if (validMoveCount > 0) {
             uint8_t tx, ty;
             targetBottle(boardCopy.curPlayer, tx, ty);
             worst = AI_INF;
             for (uint8_t j = 0; j < validMoveCount; ++j) {
-                float d = (float)chebyshevDist(validMoves[j].dstX,
-                                               validMoves[j].dstY, tx, ty);
+                int16_t d = (int16_t)chebyshevDist(validMoves[j].dstX,
+                                                   validMoves[j].dstY, tx, ty);
                 if (d < worst)
                     worst = d;
             }
         }
-        float ourReach = straightLen(m.dstX, m.dstY, oppX, oppY);
-        float score = -ourReach - worst * 0.5f;
+        int16_t ourReach = straightLen16(m.dstX, m.dstY, oppX, oppY);
+        // score = -ourReach - worst * 0.5, in 1/16 units (worst * 8)
+        int16_t score = (int16_t)(-ourReach - worst * 8);
         if (score > bestScore) {
             bestScore = score;
             bestMove = m;
@@ -155,10 +161,15 @@ Move aiMinimax1(const GameState &gs) {
     return bestMove;
 }
 
+// Per-piece evaluation value in 1/16-point units, indexed by the Chebyshev
+// distance d to the target bottle (d <= BOARD_SIZE - 1 = 5): round(10/(d+1))
+// plus the 50-point (800/16) adjacency bonus when d == 1.
+static const int16_t EVAL_VALUE[BOARD_SIZE] = {160, 880, 53, 40, 32, 27};
+
 // AI Level 4 evaluation: caps close to the opponent's bottle are worth more;
 // adjacency to the target bottle is a large bonus. Sign follows rootColor.
-float aiEvaluate(const GameState &gs, Piece rootColor) {
-    float score = 0.0f;
+int16_t aiEvaluate(const GameState &gs, Piece rootColor) {
+    int16_t score = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
             Piece p = static_cast<Piece>(gs.board[i][j].player);
@@ -168,9 +179,7 @@ float aiEvaluate(const GameState &gs, Piece rootColor) {
             uint8_t d = (p == Piece::P0)
                             ? chebyshevDist(i, j, BOARD_SIZE - 1, 0)
                             : chebyshevDist(i, j, 0, BOARD_SIZE - 1);
-            float value = 10.0f / (float)(d + 1);
-            if (d == 1)
-                value += 50.0f; // adjacent to the target bottle
+            int16_t value = EVAL_VALUE[d];
             score += (p == rootColor) ? value : -value;
         }
     }
@@ -179,8 +188,8 @@ float aiEvaluate(const GameState &gs, Piece rootColor) {
 
 // AI Level 4: minimax with alpha-beta pruning; called with depth
 // AI_MAX_DEPTH-1 after the root move has been applied.
-float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
-                float alpha, float beta, Piece rootColor) {
+int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
+                  int16_t alpha, int16_t beta, Piece rootColor) {
     if (depth == 0)
         return aiEvaluate(board, rootColor);
     // ply number of the moves made at this node (the root move was ply 1)
@@ -215,7 +224,7 @@ float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
     if (!maximizing && count > AI_MIN_BRANCHING)
         count = AI_MIN_BRANCHING;
 
-    float best = maximizing ? -AI_INF : AI_INF;
+    int16_t best = maximizing ? -AI_INF : AI_INF;
     for (uint8_t i = 0; i < count; ++i) {
         GameState cloned;
         applyMove(board, moves[i], cloned);
@@ -225,7 +234,7 @@ float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                             cloned.winner == Piece::Bottle1);
             return winScore(capture, ply, board.curPlayer == rootColor);
         }
-        float score =
+        int16_t score =
             aiMinimax(cloned, depth - 1, !maximizing, alpha, beta, rootColor);
         if (maximizing) {
             if (score > best)
@@ -252,13 +261,13 @@ Move aiMinimax4(const GameState &gs) {
     for (uint8_t i = 0; i < count; ++i)
         moves[i] = validMoves[i];
     Move bestMove = moves[0];
-    float bestScore = -AI_INF;
-    float alpha = -AI_INF;
-    const float beta = AI_INF;
+    int16_t bestScore = -AI_INF;
+    int16_t alpha = -AI_INF;
+    const int16_t beta = AI_INF;
     for (uint8_t i = 0; i < count; ++i) {
         GameState cloned;
         applyMove(gs, moves[i], cloned);
-        float score;
+        int16_t score;
         if (cloned.winner != Piece::None)
             // immediate win: capture beats stalemate, both beat later wins
             score = winScore(cloned.winner == Piece::Bottle0 ||
