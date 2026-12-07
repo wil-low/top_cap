@@ -17,6 +17,11 @@ const uint8_t AI_DELAY_FRAMES = 30;
 // on a 1 s cadence so the final board position stays visible too.
 const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
 
+// AI moves are animated by replaying the equivalent button presses, one
+// every AI_KEY_INTERVAL_FRAMES frames (~100 ms at 20 FPS): the cursor walks
+// to the piece, B cycles the direction, A confirms.
+const uint8_t AI_KEY_INTERVAL_FRAMES = 6;
+
 // 'bottle0', 8x8px
 const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
                                     0x42, 0x42, 0x42, 0xbd, 0x42};
@@ -35,6 +40,16 @@ uint8_t startPosition = 1;
 Phase phase = Phase::HumanTurn;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (overlay blink)
+
+// AI move animation: walk the cursor to the piece, then press B until the
+// direction is selected, then confirm with A.
+bool aiAnimActive = false;
+uint8_t aiAnimKeys[2 * (BOARD_SIZE - 1)]; // cursor walk: right/left + down/up
+uint8_t aiAnimCount = 0;
+uint8_t aiAnimIdx = 0;
+uint8_t aiAnimDir = 0; // direction index to select with B
+uint8_t aiAnimBPresses = 0;
+uint8_t aiAnimTimer = 0;
 
 void setup() {
     gb.begin();
@@ -72,7 +87,7 @@ void initGame(uint8_t posIndex) {
     players[0].id = Piece::P0;
     players[0].level = AI_Level::Human;
     players[1].id = Piece::P1;
-    players[1].level = AI_Level::L1; // hardcoded for P1
+    players[1].level = AI_Level::L4; // hardcoded for P4
     aiDelay = 0;
     phase = isAi(gameState.curPlayer) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
@@ -212,42 +227,122 @@ void drawPieceSelection(Piece player) {
     }
 }
 
-void handleHumanTurn() {
-    // Handle buttons when user is using the arrow cursor to navigate.
-    if (gb.buttons.pressed(BTN_RIGHT)) {
+// Handle one button press, shared by human input and the AI move animation.
+void pressButton(uint8_t btn) {
+    switch (btn) {
+    case BTN_RIGHT:
         if (pSelX < BOARD_SIZE - 1) {
             ++pSelX;
             adjustDirSel();
         }
-    } else if (gb.buttons.pressed(BTN_LEFT)) {
+        break;
+    case BTN_LEFT:
         if (pSelX > 0) {
             --pSelX;
             adjustDirSel();
         }
-    } else if (gb.buttons.pressed(BTN_DOWN)) {
+        break;
+    case BTN_DOWN:
         if (pSelY < BOARD_SIZE - 1) {
             ++pSelY;
             adjustDirSel();
         }
-    } else if (gb.buttons.pressed(BTN_UP)) {
+        break;
+    case BTN_UP:
         if (pSelY > 0) {
             --pSelY;
             adjustDirSel();
         }
-    } else if (gb.buttons.pressed(BTN_B)) {
+        break;
+    case BTN_B:
         // select direction
         dirSel = (dirSel + 1) % 8;
         adjustDirSel();
-    } else if (gb.buttons.pressed(BTN_A)) {
+        break;
+    case BTN_A: {
         GameState newState;
         if (movePiece(gameState, pSelX, pSelY, dirSel, newState)) {
             gameState = newState;
             advanceTurn();
         }
+        break;
+    }
     }
 }
 
+void handleHumanTurn() {
+    // Handle buttons when user is using the arrow cursor to navigate.
+    if (gb.buttons.pressed(BTN_RIGHT)) {
+        pressButton(BTN_RIGHT);
+    } else if (gb.buttons.pressed(BTN_LEFT)) {
+        pressButton(BTN_LEFT);
+    } else if (gb.buttons.pressed(BTN_DOWN)) {
+        pressButton(BTN_DOWN);
+    } else if (gb.buttons.pressed(BTN_UP)) {
+        pressButton(BTN_UP);
+    } else if (gb.buttons.pressed(BTN_B)) {
+        pressButton(BTN_B);
+    } else if (gb.buttons.pressed(BTN_A)) {
+        pressButton(BTN_A);
+    }
+}
+
+// Direction index of the move: the one whose destination is the move's
+// destination cell.
+uint8_t moveDir(const GameState &gs, const Move &m) {
+    const Cell &piece = gs.board[m.srcX][m.srcY];
+    for (uint8_t k = 0; k < 8; ++k) {
+        uint8_t x, y;
+        if ((piece.dir & (1 << k)) &&
+            relPos(m.srcX, m.srcY, static_cast<Direction>(k), piece.distance, x,
+                   y) &&
+            x == m.dstX && y == m.dstY)
+            return k;
+    }
+    return 0;
+}
+
+// Prepare the AI move animation: the cursor-walk keys to the source piece
+// and the direction index to select with B.
+void startAiMoveAnim(const Move &m) {
+    aiAnimCount = 0;
+    uint8_t steps = m.srcX > pSelX ? m.srcX - pSelX : pSelX - m.srcX;
+    for (uint8_t i = 0; i < steps; ++i)
+        aiAnimKeys[aiAnimCount++] = (m.srcX > pSelX) ? BTN_RIGHT : BTN_LEFT;
+    steps = m.srcY > pSelY ? m.srcY - pSelY : pSelY - m.srcY;
+    for (uint8_t i = 0; i < steps; ++i)
+        aiAnimKeys[aiAnimCount++] = (m.srcY > pSelY) ? BTN_DOWN : BTN_UP;
+    aiAnimDir = moveDir(gameState, m);
+    aiAnimIdx = 0;
+    aiAnimBPresses = 0;
+    aiAnimTimer = AI_KEY_INTERVAL_FRAMES;
+    aiAnimActive = true;
+}
+
 void handleAiTurn() {
+    // Replay the move as human input, one button press every
+    // AI_KEY_INTERVAL_FRAMES: walk the cursor, cycle the direction with B,
+    // confirm with A.
+    if (aiAnimActive) {
+        if (--aiAnimTimer > 0)
+            return;
+        aiAnimTimer = AI_KEY_INTERVAL_FRAMES;
+        if (aiAnimIdx < aiAnimCount) {
+            pressButton(aiAnimKeys[aiAnimIdx++]); // cursor walk
+            return;
+        }
+        if (dirSel != aiAnimDir) {
+            // keep cycling until the move's direction is selected; at most
+            // 8 presses cycle through all legal directions
+            pressButton(BTN_B);
+            if (++aiAnimBPresses > 8)
+                aiAnimActive = false; // safety: should not happen
+            return;
+        }
+        pressButton(BTN_A);
+        aiAnimActive = false;
+        return;
+    }
     if (aiDelay > 0) {
         --aiDelay;
         return;
@@ -258,10 +353,7 @@ void handleAiTurn() {
         return;
     }
     Move m = aiSelectMove(gameState);
-    GameState newState;
-    applyMove(gameState, m, newState);
-    gameState = newState;
-    advanceTurn();
+    startAiMoveAnim(m);
 }
 
 void handleGameOver() {

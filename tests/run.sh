@@ -4,6 +4,9 @@ set -e
 cd "$(dirname "$0")"
 g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
     -o ai_matrix ai_matrix.cpp ../src/gamebuino/top_cap/core.cpp
+g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
+    -o ai_anim ai_anim.cpp ../src/gamebuino/top_cap/core.cpp
+./ai_anim
 ./ai_matrix 1 1 200   # L1 vs L1 (baseline)
 ./ai_matrix 2 1 200   # L2 vs L1
 ./ai_matrix 3 1 200   # L3 vs L1

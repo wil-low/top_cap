@@ -119,8 +119,11 @@ RAM budget: globals use ~1.1 KB of the ATmega328's 2 KB; the worst-case L4
 stack chain (`handleAiTurn` → `aiMinimax4` → 3×`aiMinimax` → `aiEvaluate`)
 uses ~560 B of the remaining ~940 B.
 
-`handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, applies
-via `applyMove`, then transitions with `advanceTurn()`.
+`handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, then
+animates the move as human input: a script of button presses (cursor walk
+to the piece, `B` to pick the direction, `A` to confirm) is replayed every
+~100 ms through `pressButton()`, the same handler the human input uses.
+The `A` press applies the move and transitions via `advanceTurn()`.
 
 ## Rendering
 
