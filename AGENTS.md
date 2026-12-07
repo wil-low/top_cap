@@ -46,6 +46,10 @@ cd src/gamebuino && make all      # compile only → bin/TOP_CAP.HEX (no emulato
 make sim                          # build + launch Simbuino4Web simulator
 ```
 
+## Git
+
+Never use `git add -A` — stage only the specific files you changed.
+
 ## Notes
 
 - Game state is POD-only by design so AI search levels can snapshot with a
