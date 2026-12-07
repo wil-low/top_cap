@@ -276,6 +276,9 @@ after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
 waits `AI_DELAY_FRAMES`, then replays the chosen move as button presses
 (see `doc/architecture.md`).
 
-Host-side regression tests live in `tests/` (see `tests/README.md`). Known
-limitation: L4's evaluation can shuffle against L3 and has not beaten it in
-testing; the evaluation is kept as designed for now.
+Host-side regression tests live in `tests/` (see `tests/README.md`). Note:
+older matrix results showing L3 beating L4 were an artifact of an
+`aiMinimax1` bug — `applyMove` overwrites the global move list mid-loop, so
+L3 sometimes played the *opponent's* pieces; the move list is now
+snapshotted before simulation (`ai_legal.cpp` checks every move). L4 wins
+100% against L3 on both sides since the fix.

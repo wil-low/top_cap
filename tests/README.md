@@ -14,8 +14,11 @@ is compiled directly by these tests — the same code the sketch runs.
   replayed; fails on stalls. Keep the mirrored code in sync with the sketch.
 - `ai_capture.cpp` — regression: L4 must prefer capturing the base over an
   equally fast forced win (position observed in a real game).
-- `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture` against the sketch's
-  `core.cpp`, run `ai_capture`, `ai_anim`, then the matrix.
+- `ai_legal.cpp` — regression: every `aiSelectMove` result must be a legal
+  move of the current player (catches the `aiMinimax1` global-list bug).
+- `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal` against the
+  sketch's `core.cpp`, run `ai_capture`, `ai_legal`, `ai_anim`, then the
+  matrix.
 
 ## Usage
 
@@ -44,17 +47,17 @@ The game itself has no turn limit.
 |---------|--------|
 | L1 vs L1 | ~50/50 |
 | L2 vs L1 | ~97% |
-| L3 vs L1 | 100% |
+| L3 vs L1 | ~93% |
 | L4 vs L1 | 100% |
-| L3 vs L2 | ~50/50 |
+| L3 vs L2 | ~25% |
 | L4 vs L2 | 100% |
-| L4 vs L3 | **L3 wins** (known limitation, see below) |
+| L4 vs L3 | 100% (L4 as P1 and as P0) |
 
-## Known limitation
+## Note: old L3 results were buggy
 
-L4's evaluation function (distance-to-bottle + adjacency bonus, per
-`doc/strategy.md`) can fall into shuffle loops against L3's greedy style:
-it repeatedly prefers a neutral shuffle move over advancing, and has never
-beaten L3 in testing on either side. The evaluation was kept as designed for
-now; improving it (e.g. weighting own progress, tempo, or stalemate threats)
-is future work.
+Earlier matrix lines (L3 ~100% vs L1/L2, and **L3 beating L4**) were
+artifacts of an `aiMinimax1` bug: `applyMove` overwrites the global
+`validMoves`/`validMoveCount` mid-loop, so L3 sometimes selected — and the
+harness applied — moves of the *opponent's* pieces. The move list is now
+snapshotted before simulation, and `ai_legal.cpp` verifies that every
+selected move is legal; L4 wins 100% against L3 on both sides.

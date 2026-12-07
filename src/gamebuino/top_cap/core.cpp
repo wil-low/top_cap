@@ -127,10 +127,16 @@ Move aiGreedy(const GameState &gs) {
 Move aiMinimax1(const GameState &gs) {
     uint8_t oppX, oppY;
     targetBottle(gs.curPlayer, oppX, oppY);
-    Move bestMove = validMoves[0];
+    // Snapshot our move list: applyMove below overwrites the globals with
+    // the opponent's list, which would otherwise leak into this loop.
+    const uint8_t count = validMoveCount;
+    Move moves[4 * 8];
+    for (uint8_t i = 0; i < count; ++i)
+        moves[i] = validMoves[i];
+    Move bestMove = moves[0];
     int16_t bestScore = -AI_INF;
-    for (uint8_t i = 0; i < validMoveCount; ++i) {
-        const Move &m = validMoves[i];
+    for (uint8_t i = 0; i < count; ++i) {
+        const Move &m = moves[i];
         GameState boardCopy;
         applyMove(gs, m, boardCopy);
         if (boardCopy.winner != Piece::None) {
