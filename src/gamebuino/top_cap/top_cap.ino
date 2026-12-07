@@ -31,6 +31,14 @@ enum class AI_Level : uint8_t {
     L3
 };
 
+enum class Phase : uint8_t {
+    HumanTurn,
+    AiTurn,
+    GameOver
+};
+
+const uint8_t AI_DELAY_FRAMES = 30;
+
 struct Cell {
     Piece player;
     uint8_t distance; // exact move distance
@@ -88,16 +96,29 @@ uint8_t pSelY = 0;
 uint8_t dirSel = 0;
 
 uint8_t startPosition = 1;
+Phase phase = Phase::HumanTurn;
+uint8_t aiDelay = 0;
 
 void setup() {
     gb.begin();
+    srand(gb.frameCount);
     initGame(startPosition);
 }
 
 void loop() {
     // Main loop.
     if (gb.update()) {
-        handlePieceSelection();
+        switch (phase) {
+        case Phase::HumanTurn:
+            handleHumanTurn();
+            break;
+        case Phase::AiTurn:
+            handleAiTurn();
+            break;
+        case Phase::GameOver:
+            handleGameOver();
+            break;
+        }
         drawBoard();
     }
 }
@@ -113,7 +134,11 @@ void initGame(uint8_t posIndex) {
     gameState.players[0].id = Piece::P0;
     gameState.players[0].level = AI_Level::Human;
     gameState.players[1].id = Piece::P1;
-    gameState.players[1].level = AI_Level::L1;
+    gameState.players[1].level = AI_Level::L1; // hardcoded for P1
+    aiDelay = 0;
+    phase = isAi(gameState.curPlayer) ? Phase::AiTurn : Phase::HumanTurn;
+    if (phase == Phase::AiTurn)
+        aiDelay = AI_DELAY_FRAMES;
 
     for (uint8_t i = 0; i < BOARD_SIZE; ++i)
         for (uint8_t j = 0; j < BOARD_SIZE; ++j)
@@ -135,6 +160,23 @@ void initGame(uint8_t posIndex) {
         gameState.board[x][y].player = Piece::P1;
     }
     updateValidMoves(gameState);
+}
+
+bool isAi(Piece player) {
+    return gameState.players[player == Piece::P0 ? 0 : 1].level !=
+           AI_Level::Human;
+}
+
+// Move to the next phase based on the current game state.
+void advanceTurn() {
+    if (gameState.winner != Piece::None) {
+        phase = Phase::GameOver;
+    } else if (isAi(gameState.curPlayer)) {
+        phase = Phase::AiTurn;
+        aiDelay = AI_DELAY_FRAMES;
+    } else {
+        phase = Phase::HumanTurn;
+    }
 }
 
 void drawBoard() {
@@ -233,15 +275,7 @@ void drawPieceSelection(Piece player) {
     }
 }
 
-void handlePieceSelection() {
-    if (gameState.winner != Piece::None) {
-        if (gb.buttons.pressed(BTN_C)) {
-            // start new game
-            initGame(startPosition);
-        }
-        return;
-    }
-
+void handleHumanTurn() {
     // Handle buttons when user is using the arrow cursor to navigate.
     if (gb.buttons.pressed(BTN_RIGHT)) {
         if (pSelX < BOARD_SIZE - 1) {
@@ -271,42 +305,76 @@ void handlePieceSelection() {
         GameState newState;
         if (movePiece(gameState, pSelX, pSelY, dirSel, newState)) {
             gameState = newState;
+            advanceTurn();
         }
     }
+}
+
+void handleAiTurn() {
+    if (aiDelay > 0) {
+        --aiDelay;
+        return;
+    }
+    if (gameState.validMoveCount == 0) {
+        // Should not happen: defeat is detected when entering this phase.
+        advanceTurn();
+        return;
+    }
+    Move m = aiSelectMove(gameState);
+    GameState newState;
+    applyMove(gameState, m, newState);
+    gameState = newState;
+    advanceTurn();
+}
+
+void handleGameOver() {
+    if (gb.buttons.pressed(BTN_C)) {
+        // start new game
+        initGame(startPosition);
+    }
+}
+
+// AI Level 1: uniform random selection among all valid moves.
+Move aiSelectMove(const GameState &gs) {
+    return gs.validMoves[rand() % gs.validMoveCount];
 }
 
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
                uint8_t direction, GameState &newState) {
     const Cell &piece = gs.board[srcX][srcY];
     if (piece.player == gs.curPlayer) {
-        // make move
         uint8_t dstX, dstY;
         if ((piece.dir & (1 << direction)) &&
             relPos(srcX, srcY, static_cast<Direction>(direction),
                    piece.distance, dstX, dstY)) {
-            newState = gs;
-            auto dstPlayer = newState.board[dstX][dstY].player;
-            if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1) {
-                // landed on opponent bottle
-                newState.winner = (newState.curPlayer == Piece::P0)
-                                      ? Piece::Bottle0
-                                      : Piece::Bottle1;
-            } else {
-                newState.curPlayer =
-                    (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
-            }
-            newState.board[dstX][dstY].player = piece.player;
-            newState.board[srcX][srcY].player = Piece::None;
-            updateValidMoves(newState);
-            if (newState.validMoveCount == 0) {
-                // no valid moves for current player
-                newState.winner =
-                    (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
-            }
+            Move m = {srcX, srcY, dstX, dstY};
+            applyMove(gs, m, newState);
             return true;
         }
     }
     return false;
+}
+
+void applyMove(const GameState &gs, const Move &m, GameState &newState) {
+    newState = gs;
+    const Cell &piece = newState.board[m.srcX][m.srcY];
+    auto dstPlayer = newState.board[m.dstX][m.dstY].player;
+    if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1) {
+        // landed on opponent bottle
+        newState.winner =
+            (newState.curPlayer == Piece::P0) ? Piece::Bottle0 : Piece::Bottle1;
+    } else {
+        newState.curPlayer =
+            (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+    }
+    newState.board[m.dstX][m.dstY].player = piece.player;
+    newState.board[m.srcX][m.srcY].player = Piece::None;
+    updateValidMoves(newState);
+    if (newState.winner == Piece::None && newState.validMoveCount == 0) {
+        // no valid moves for current player
+        newState.winner =
+            (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+    }
 }
 
 void adjustDirSel() {
