@@ -194,42 +194,43 @@ void drawPieceSelection(Piece player) {
         gb.display.cursorY = 41;
         gb.display.print("W:");
         gb.display.print(static_cast<uint8_t>(gameState.winner));
-    }
+    } else {
+        const Cell &piece = gameState.board[pSelX][pSelY];
+        bool canSelect = (piece.player == player) && piece.dir;
 
-    const Cell &piece = gameState.board[pSelX][pSelY];
-    bool canSelect = (piece.player == player) && piece.dir;
+        gb.display.setColor(canSelect ? GRAY : BLACK);
+        uint8_t x = BOARD_X + pSelX * CELL_SIZE;
+        uint8_t y = BOARD_Y + pSelY * CELL_SIZE;
+        gb.display.drawPixel(x, y);
+        gb.display.drawPixel(x + CELL_SIZE - 1, y);
+        gb.display.drawPixel(x + CELL_SIZE - 1, y + CELL_SIZE - 1);
+        gb.display.drawPixel(x, y + CELL_SIZE - 1);
+        gb.display.setColor(BLACK);
 
-    gb.display.setColor(canSelect ? GRAY : BLACK);
-    uint8_t x = BOARD_X + pSelX * CELL_SIZE;
-    uint8_t y = BOARD_Y + pSelY * CELL_SIZE;
-    gb.display.drawPixel(x, y);
-    gb.display.drawPixel(x + CELL_SIZE - 1, y);
-    gb.display.drawPixel(x + CELL_SIZE - 1, y + CELL_SIZE - 1);
-    gb.display.drawPixel(x, y + CELL_SIZE - 1);
-    gb.display.setColor(BLACK);
-
-    if (canSelect) {
-        // draw valid moves
-        uint8_t dstX, dstY;
-        for (uint8_t k = 0; k < 8; ++k) {
-            if ((piece.dir & (1 << k)) &&
-                relPos(pSelX, pSelY, static_cast<Direction>(k), piece.distance,
-                       dstX, dstY)) {
-                x = BOARD_X + dstX * CELL_SIZE;
-                y = BOARD_Y + dstY * CELL_SIZE;
-                gb.display.fillRect(x + 3, y + 3, 2, 2);
-                if (dirSel == k) {
-                    gb.display.drawPixel(x + 2, y + 2);
-                    gb.display.drawPixel(x + CELL_SIZE - 3, y + 2);
-                    gb.display.drawPixel(x + CELL_SIZE - 3, y + CELL_SIZE - 3);
-                    gb.display.drawPixel(x + 2, y + CELL_SIZE - 3);
+        if (canSelect) {
+            // draw valid moves
+            uint8_t dstX, dstY;
+            for (uint8_t k = 0; k < 8; ++k) {
+                if ((piece.dir & (1 << k)) &&
+                    relPos(pSelX, pSelY, static_cast<Direction>(k),
+                           piece.distance, dstX, dstY)) {
+                    x = BOARD_X + dstX * CELL_SIZE;
+                    y = BOARD_Y + dstY * CELL_SIZE;
+                    gb.display.fillRect(x + 3, y + 3, 2, 2);
+                    if (dirSel == k) {
+                        gb.display.drawPixel(x + 2, y + 2);
+                        gb.display.drawPixel(x + CELL_SIZE - 3, y + 2);
+                        gb.display.drawPixel(x + CELL_SIZE - 3,
+                                             y + CELL_SIZE - 3);
+                        gb.display.drawPixel(x + 2, y + CELL_SIZE - 3);
+                    }
                 }
             }
         }
+        gb.display.cursorX = 3;
+        gb.display.cursorY = 0;
+        gb.display.print(gameState.validMoveCount);
     }
-    gb.display.cursorX = 3;
-    gb.display.cursorY = 0;
-    gb.display.print(gameState.validMoveCount);
 }
 
 void handlePieceSelection() {
