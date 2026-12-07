@@ -141,10 +141,29 @@ void drawPieceSelection(Piece player) {
         gb.display.print("P1");
     }
     if (gameState.winner != Piece::None) {
-        gb.display.cursorX = 71;
-        gb.display.cursorY = 41;
-        gb.display.print("W:");
-        gb.display.print(static_cast<uint8_t>(gameState.winner));
+        // blank the text rows and report who won and why
+        uint8_t ty = (LCDHEIGHT - 2 * gb.display.fontHeight) / 2 - 1;
+        gb.display.setColor(WHITE);
+        gb.display.fillRect(BOARD_X, ty, BOARD_SIZE * CELL_SIZE,
+                            2 * gb.display.fontHeight + 2);
+        gb.display.setColor(BLACK);
+        uint8_t num = (gameState.winner == Piece::Bottle0 ||
+                       gameState.winner == Piece::P0)
+                          ? 0
+                          : 1;
+        const char *reason = (gameState.winner == Piece::Bottle0 ||
+                              gameState.winner == Piece::Bottle1)
+                                 ? "BASE TAKEN"
+                                 : "RIVAL STUCK";
+        uint8_t cx = BOARD_X + BOARD_SIZE * CELL_SIZE / 2;
+        gb.display.cursorY = ty;
+        gb.display.cursorX = cx - 3 * gb.display.fontWidth; // "P<n> WIN:"
+        gb.display.print("P");
+        gb.display.print(static_cast<uint8_t>(num));
+        gb.display.print(" WIN:");
+        gb.display.cursorY += gb.display.fontHeight;
+        gb.display.cursorX = cx - (strlen(reason) * gb.display.fontWidth) / 2;
+        gb.display.print(reason);
     } else {
         const Cell &piece = gameState.board[pSelX][pSelY];
         bool canSelect = (piece.player == player) && piece.dir;
