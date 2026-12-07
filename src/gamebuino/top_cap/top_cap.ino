@@ -238,11 +238,11 @@ void drawPieceSelection(Piece player) {
     gb.display.setColor(BLACK);
     gb.display.cursorX = 4;
     gb.display.cursorY = 38;
-    gb.display.print("P0");
+    gb.display.print(F("P0"));
 
     gb.display.cursorX = 72;
     gb.display.cursorY = 5;
-    gb.display.print("P1");
+    gb.display.print(F("P1"));
 
     if (player == Piece::P0)
         gb.display.drawFastHLine(4, 45, 7);
@@ -267,18 +267,19 @@ void drawPieceSelection(Piece player) {
                        gameState.winner == Piece::P0)
                           ? 0
                           : 1;
-        const char *reason = (gameState.winner == Piece::Bottle0 ||
-                              gameState.winner == Piece::Bottle1)
-                                 ? "BASE TAKEN"
-                                 : "RIVAL STUCK";
+        const __FlashStringHelper *reason =
+            (gameState.winner == Piece::Bottle0 ||
+             gameState.winner == Piece::Bottle1)
+                ? F("BASE TAKEN")
+                : F("RIVAL STUCK");
         uint8_t cx = BOARD_X + BOARD_SIZE * CELL_SIZE / 2;
         gb.display.cursorY = ty;
         gb.display.cursorX = cx - 3 * gb.display.fontWidth; // "P<n> WINS"
-        gb.display.print("P");
+        gb.display.print(F("P"));
         gb.display.print(static_cast<uint8_t>(num));
-        gb.display.print(" WINS");
+        gb.display.print(F(" WINS"));
         gb.display.cursorY += gb.display.fontHeight;
-        gb.display.cursorX = cx - (strlen(reason) * gb.display.fontWidth) / 2;
+        gb.display.cursorX = cx - (12 * gb.display.fontWidth) / 2;
         gb.display.print(reason);
     } else {
         const Cell &piece = gameState.board[pSelX][pSelY];
@@ -520,14 +521,14 @@ void adjustSetupSel(int delta) {
 
 // Draw one setup row at y: a ">" cursor when active, and the choice list
 // with the current choice inverted.
-void drawSetupRow(uint8_t y, bool active, const char *label,
+void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
                   const char *choices, uint8_t count, uint8_t sel) {
     // the "> " / "  " prefix provides the indent; all rows start at x = 0
     gb.display.cursorX = 0;
     gb.display.cursorY = y;
-    gb.display.print(active ? "\20 " : "  ");
+    gb.display.print(active ? F("\20 ") : F("  "));
     gb.display.print(label);
-    gb.display.print(": ");
+    gb.display.print(F(": "));
     for (uint8_t i = 0; i < count; ++i) {
         if (i == sel) {
             gb.display.fillRect(gb.display.cursorX - 1, y - 1,
@@ -540,7 +541,7 @@ void drawSetupRow(uint8_t y, bool active, const char *label,
             gb.display.print(choices[i]);
         }
         if (i + 1 < count)
-            gb.display.print(" ");
+            gb.display.print(' ');
     }
 }
 
@@ -548,16 +549,16 @@ void drawSetup() {
     gb.display.setColor(BLACK);
     gb.display.cursorX = (LCDWIDTH - 11 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 0;
-    gb.display.print("GAME SETUP");
-    drawSetupRow(9, setupRow == 0, "PLAYER 0", p0Choices,
+    gb.display.print(F("GAME SETUP"));
+    drawSetupRow(9, setupRow == 0, F("PLAYER 0"), p0Choices,
                  NUM_CHOICES(p0Choices), p0Sel);
-    drawSetupRow(18, setupRow == 1, "PLAYER 1", p1Choices,
+    drawSetupRow(18, setupRow == 1, F("PLAYER 1"), p1Choices,
                  NUM_CHOICES(p1Choices), p1Sel);
-    drawSetupRow(27, setupRow == 2, "POSITION", posChoices,
+    drawSetupRow(27, setupRow == 2, F("POSITION"), posChoices,
                  NUM_CHOICES(posChoices), posSel);
     gb.display.cursorX = (LCDWIDTH - 15 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 38;
-    gb.display.print("PRESS \25 TO PLAY");
+    gb.display.print(F("PRESS \25 TO PLAY"));
 }
 
 void adjustDirSel() {

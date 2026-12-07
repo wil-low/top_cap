@@ -185,14 +185,16 @@ void handleAiTurn() {
 
 // --- test driver ---
 
-// Plays one full game: the human side applies random valid moves directly,
-// the bot side goes through the animated input path. Returns 1 on success,
+// Plays one full game: Human players apply random valid moves directly,
+// AI players go through the animated input path (the same mirrored code
+// the sketch uses). AI-vs-AI games are supported — the two bots share the
+// cursor and dirSel exactly like on the device. Returns 1 on success,
 // 0 on stall/timeout.
-static int playGame(int posIndex, AI_Level botLevel) {
+static int playGame(int posIndex, AI_Level p0Level, AI_Level p1Level) {
     players[0].id = Piece::P0;
-    players[0].level = AI_Level::Human;
+    players[0].level = p0Level;
     players[1].id = Piece::P1;
-    players[1].level = botLevel;
+    players[1].level = p1Level;
     gameState = GameState{};
     gameState.curPlayer = Piece::P0;
     gameState.winner = Piece::None;
@@ -244,13 +246,38 @@ int main(int argc, char **argv) {
     int games = 40;
     if (argc > 1)
         games = atoi(argv[1]);
+    // custom mode: ./ai_anim <games> <pos> <p0Level> <p1Level> [seed]
+    if (argc > 4) {
+        int pos = atoi(argv[2]);
+        AI_Level p0 = static_cast<AI_Level>(atoi(argv[3]));
+        AI_Level p1 = static_cast<AI_Level>(atoi(argv[4]));
+        if (argc > 5)
+            srand((unsigned)atoi(argv[5]));
+        for (int i = 0; i < games; ++i)
+            if (!playGame(pos, p0, p1))
+                return 1;
+        printf("ai_anim: %d custom games (pos=%d P0=%d P1=%d) completed\n",
+               games, pos, (int)p0, (int)p1);
+        return 0;
+    }
     int ok = 0;
     for (int i = 0; i < games; ++i) {
-        if (!playGame(i % 4, AI_Level::L1))
+        if (!playGame(i % 4, AI_Level::Human, AI_Level::L1))
             return 1;
         ++ok;
     }
     printf("ai_anim: %d/%d games completed with animated bot moves\n", ok,
            games);
+    // AI-vs-AI animated games: both bots replay their moves through the
+    // shared cursor/dirSel state machine, like on the device.
+    int aiGames = games / 2;
+    for (int i = 0; i < aiGames; ++i) {
+        if (!playGame(i % 4, AI_Level::L3, AI_Level::L4))
+            return 1;
+        if (!playGame(i % 4, AI_Level::L4, AI_Level::L3))
+            return 1;
+    }
+    printf("ai_anim: %d AI-vs-AI animated games completed (L3vL4, L4vL3)\n",
+           2 * aiGames);
     return 0;
 }

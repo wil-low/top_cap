@@ -128,9 +128,12 @@ parameters and algorithms:
   keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is the root;
   deeper minimax levels use levels 1..3).
 
-RAM budget: globals use ~1.1 KB of the ATmega328's 2 KB; the worst-case L4
+RAM budget: globals use ~1.3 KB of the ATmega328's 2 KB. The worst-case L4
 stack chain (`handleAiTurn` → `aiSearch` → 3×`aiMinimax` → `aiEvaluate`)
-uses ~560 B of the remaining ~940 B.
+uses ~560 B, leaving only ~170 B of headroom — keep UI strings in PROGMEM
+(`F(...)`; moving them there freed ~100 B). A depth-4 search that overflows
+the stack corrupts game state and freezes the AI turn (observed as L4
+hanging on its turn in L3-vs-L4 games).
 
 `handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, then
 animates the move as human input: a script of button presses (cursor walk
