@@ -36,12 +36,16 @@ All state is plain-POD structs, so state snapshots are simple assignments
 |------|---------|
 | `Piece` | `None`, `P0`, `P1`, `Bottle0`, `Bottle1` — board cell occupancy |
 | `Direction` | 8 compass directions; bit index *k* = `(1 << k)` bitmask |
-| `AI_Level` | `Human`, `L1`, `L2`, `L3` |
+| `AI_Level` | `Human`, `L1`, `L2`, `L3`, `L4` |
 | `Phase` | `HumanTurn`, `AiTurn`, `GameOver` — state machine states |
-| `Cell` | `player` + per-piece move data: `distance` (exact step count = adjacent cap count) and `dir` (bitmask of directions this piece can legally move) |
-| `Move` | `{srcX, srcY, dstX, dstY}` — the atomic action the engine and AI exchange |
+| `Cell` | `player` + per-piece move data: `distance` (exact step count = adjacent cap count) and `dir` (bitmask of directions this piece can legally move). `player` and `distance` pack 4 bits each; `Cell` is 2 bytes. |
+| `Move` | `{srcX, srcY, dstX, dstY}` — the atomic action the engine and AI exchange. Coordinates pack 4 bits each; `Move` is 2 bytes. |
 | `Player` | `id`, `level`, win/loss counters |
-| `GameState` | `board[6][6]`, `curPlayer`, `players[2]`, `winner`, and the precomputed `validMoves[4*8]` / `validMoveCount` for `curPlayer` |
+| `GameState` | `board[6][6]`, `curPlayer`, `winner` — 74 bytes, kept lean so AI search clones stay cheap |
+
+`players[2]`, `validMoves[4*8]` / `validMoveCount` (for `curPlayer`) and the
+L4 search's per-level move-list snapshots (`aiMoveLists`) are file-scope
+globals outside `GameState`.
 
 Board coordinates are `(x, y)` with the board drawn at `BOARD_X, BOARD_Y`
 with `CELL_SIZE`-px cells. Fixed corners: `Bottle0` at `(0, BOARD_SIZE-1)`,
@@ -82,8 +86,8 @@ implement the setup variant from rules.md plus one alternate.
   piece, counts adjacent caps of both colors (`distance`), builds the
   `dir` bitmask of geometrically legal directions, prunes directions blocked
   along the path at the exact distance, then appends `Move`s of `curPlayer`
-  pieces to `gs.validMoves`. Called after every move and at setup; a
-  `validMoveCount == 0` for `curPlayer` means defeat.
+  pieces to the globals `validMoves` / `validMoveCount`. Called after every
+  move and at setup; a `validMoveCount == 0` for `curPlayer` means defeat.
 - `canMoveTo()` — a destination is passable if empty or the *opponent's*
   bottle (landing there wins; one's own bottle is a wall).
 - `relPos()` — destination cell for a direction + distance, with bounds
@@ -97,11 +101,21 @@ implement the setup variant from rules.md plus one alternate.
 ## AI
 
 `aiSelectMove(const GameState &gs)` dispatches on the AI player's level
-(patterned on braverats' `ai_move()`):
+(patterned on braverats' `ai_move()`); see [strategy.md](strategy.md) for the
+algorithms:
 
-- **L1 (implemented):** uniform random choice from `gs.validMoves`
-  (`rand() % validMoveCount`).
-- L2–L4: planned — see strategy.md.
+- **L1** (`aiRandom`): uniform random choice from `validMoves`.
+- **L2** (`aiGreedy`): minimize Chebyshev distance to the opponent's bottle.
+- **L3** (`aiMinimax1`): one-ply lookahead against the opponent's greedy
+  reply.
+- **L4** (`aiMinimax4`): depth-4 minimax with alpha-beta pruning and move
+  sorting. Because `applyMove` overwrites the global `validMoves`, each
+  search level keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is
+  the root; minimax depths 3/2/1 use levels 1/2/3).
+
+RAM budget: globals use ~1.1 KB of the ATmega328's 2 KB; the worst-case L4
+stack chain (`handleAiTurn` → `aiMinimax4` → 3×`aiMinimax` → `aiEvaluate`)
+uses ~560 B of the remaining ~940 B.
 
 `handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, applies
 via `applyMove`, then transitions with `advanceTurn()`.

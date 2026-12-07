@@ -16,27 +16,24 @@ game. This file routes agents to the right documentation.
 
 ```
 doc/                          documentation (read the table above)
+tests/                        host-side logic/AI tests (see tests/README.md)
 src/gamebuino/
   top_cap/top_cap.ino         the entire game — all logic, AI, rendering
   Makefile                    arduino-cli build (fqbn arduino:avr:uno)
   build/, bin/                generated artifacts, do not edit
 .vscode/                      editor config (see Formatting below)
-.clang-format                 formatter configuration
+.clang-format                 formatter configuration (not run automatically)
 ```
 
 The project is a single translation unit: there are no headers or separate
 modules. Look for whole-game concerns in `top_cap.ino` before assuming a
 file exists elsewhere.
 
-## Formatting — required
+## Formatting
 
-**Run `clang-format` on every edited source file before finishing.** Config
-is `.clang-format` (LLVM-based, 4-space indent, 80-column limit); VS Code
-applies it on save via `.vscode/settings.json`.
-
-```sh
-clang-format -i src/gamebuino/top_cap/top_cap.ino
-```
+Do **not** run `clang-format` — match the existing style by hand (LLVM-based,
+4-space indent, 80-column limit; `.clang-format` is kept for editor
+on-save only).
 
 ## Build & Verify
 

@@ -7,15 +7,17 @@ Four AI difficulty levels, each progressively smarter. All operate on the
 objects (`{srcX, srcY, dstX, dstY}`).
 
 Valid moves are not queried on demand: `updateValidMoves(gameState)` fills
-`gameState.validMoves` / `gameState.validMoveCount` for `gameState.curPlayer`
-after every move (including at setup in `initGame`). AI levels therefore read
-the precomputed move list rather than calling a getter.
+the globals `validMoves` / `validMoveCount` for `gameState.curPlayer` after
+every move (including at setup in `initGame`). They live outside `GameState`
+so AI search clones stay small. AI levels therefore read the precomputed
+move list rather than calling a getter. Because `applyMove` overwrites the
+globals, the L4 search keeps per-level snapshots in `aiMoveLists`.
 
 The AI dispatcher is `aiSelectMove(const GameState &gs)`, patterned on
-braverats' `ai_move()`: a `switch` on `gameState.players[idx].level`
-(`AI_Level::Human`, `L1`, `L2`, `L3`). It is invoked from `handleAiTurn()`
-once the `Phase::AiTurn` state machine waits out `aiDelay` frames, and the
-chosen move is applied via `applyMove(gs, move, newState)`.
+braverats' `ai_move()`: a `switch` on `players[idx].level`
+(`AI_Level::Human`, `L1`, `L2`, `L3`, `L4`). It is invoked from
+`handleAiTurn()` once the `Phase::AiTurn` state machine waits out `aiDelay`
+frames, and the chosen move is applied via `applyMove(gs, move, newState)`.
 
 Bottle corners are fixed positions: `Piece::Bottle0` at `(0, BOARD_SIZE - 1)`
 and `Piece::Bottle1` at `(BOARD_SIZE - 1, 0)`. P0 controls the caps nearest
@@ -39,7 +41,7 @@ Move aiSelectMove(const GameState &gs) {
 
 **Use case:** Tutorial, casual play. No strategic behavior.
 
-## Level 2 — Greedy
+## Level 2 — Greedy *(implemented)*
 
 **Strategy:** Minimize Chebyshev distance to the opponent's bottle.
 
@@ -74,7 +76,7 @@ cost.
 **Weaknesses:** No lookahead — doesn't consider the opponent's response. May
 walk into traps.
 
-## Level 3 — Minimax-1
+## Level 3 — Minimax-1 *(implemented)*
 
 **Strategy:** One-ply lookahead with opponent simulation.
 
@@ -120,9 +122,14 @@ opponent win (`applyMove` already sets `winner` when a bottle is captured).
 **Weaknesses:** Only 1-ply lookahead. No board control assessment. No threat
 detection.
 
-## Level 4 — Minimax-4 with Alpha-Beta
+## Level 4 — Minimax-4 with Alpha-Beta *(implemented)*
 
 **Strategy:** Depth-4 minimax with alpha-beta pruning and move sorting.
+
+Note: `players`, `validMoves`/`validMoveCount` and the per-level move-list
+snapshots live outside `GameState` (see `doc/architecture.md`), and `Move`
+packs to 2 bytes, so the 110-byte state clones fit in the AVR's 2 KB SRAM at
+depth 4. The current player is read from `board.curPlayer` (no heuristic).
 
 ### Algorithm
 
@@ -147,8 +154,8 @@ minimax(board, depth, isMaximizing, alpha, beta, rootColor):
     if depth <= 0:
         return evaluate(board, rootColor)
 
-    current = detectCurrentPlayer(board)   // see Key Details
-    valid = current player's moves in board.validMoves
+    current = board.curPlayer              // set by applyMove
+    valid = current player's moves in the validMoves global
     if valid is empty:
         return (isMaximizing ? -INF : INF)  // current player defeated
 
@@ -203,7 +210,7 @@ evaluate(board, rootColor):
 | **Branching limit** | Minimizing player: top 6 candidates only |
 | **Reachability** | Chebyshev distance (max of dx, dy) |
 | **Clone** | `GameState` is POD-only; copy by assignment is a full clone |
-| **Current player** | No explicit field — heuristic, defaults to P0 |
+| **Current player** | `board.curPlayer`, set by `applyMove` |
 | **Win detection** | `cloned.winner != Piece::None` returns `INF` immediately |
 
 **Strengths:** Deep lookahead, pruned search, considers board control and
@@ -224,9 +231,13 @@ depth.
 
 ## Status & Usage
 
-Only **Level 1** is implemented (`aiSelectMove` default branch, hardcoded for
-P1 in `initGame`: `players[1].level = AI_Level::L1`, `players[0]` Human).
-Levels 2–4 are planned; add cases to the `switch` in `aiSelectMove` as in
-braverats' `ai.cpp`. The AI is driven by the `Phase` state machine: after
-each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()` waits
-`AI_DELAY_FRAMES` before calling `aiSelectMove` and `applyMove`.
+All four levels are implemented (`aiRandom`, `aiGreedy`, `aiMinimax1`,
+`aiMinimax4`, dispatched by `aiSelectMove`). `initGame` hardcodes the setup:
+`players[0]` Human, `players[1]` = `AI_Level::L1`; change that assignment to
+play against stronger levels. The AI is driven by the `Phase` state machine:
+after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
+waits `AI_DELAY_FRAMES` before calling `aiSelectMove` and `applyMove`.
+
+Host-side regression tests live in `tests/` (see `tests/README.md`). Known
+limitation: L4's evaluation can shuffle against L3 and has not beaten it in
+testing; the evaluation is kept as designed for now.

@@ -5,7 +5,8 @@ const uint8_t BOARD_X = 18;
 const uint8_t BOARD_Y = 0;
 const uint8_t CELL_SIZE = 8;
 
-enum class Piece : uint8_t {
+// Unscoped so Piece values assign to the 4-bit Cell::player bitfield.
+enum Piece : uint8_t {
     None = 0,
     P0 = 1,
     P1 = 2,
@@ -28,7 +29,8 @@ enum class AI_Level : uint8_t {
     Human = 0,
     L1,
     L2,
-    L3
+    L3,
+    L4
 };
 
 enum class Phase : uint8_t {
@@ -39,10 +41,19 @@ enum class Phase : uint8_t {
 
 const uint8_t AI_DELAY_FRAMES = 30;
 
+const float AI_INF = 1e9f;
+// Depth 4 (1 root move + 3 in minimax). Fits in 2 KB SRAM only because
+// GameState is a lean 110-byte clone (players/validMoves live outside it)
+// and Move packs to 2 bytes.
+const uint8_t AI_MAX_DEPTH = 4;     // L4: 1 root move + 3 in minimax
+const uint8_t AI_MIN_BRANCHING = 6; // L4: minimizing player tries top 6 moves
+
+// player and distance pack 4 bits each (Piece <= 4, adjacent-cap count
+// <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 74 B.
 struct Cell {
-    Piece player;
-    uint8_t distance; // exact move distance
-    uint8_t dir;      // direction bitmask, distance-aware
+    uint8_t player : 4;
+    uint8_t distance : 4;
+    uint8_t dir; // direction bitmask, distance-aware
     Cell() : player(Piece::None), distance(0), dir(0) {};
 };
 
@@ -55,12 +66,15 @@ struct Player {
         : id(Piece::P0), level(AI_Level::L1), games_won(0), games_total(0) {};
 };
 
+// Board coordinates fit in 4 bits (BOARD_SIZE <= 16), so Move packs to 2
+// bytes instead of 4 — matters for the AI's move lists and search buffers.
 struct Move {
-    uint8_t srcX;
-    uint8_t srcY;
-    uint8_t dstX;
-    uint8_t dstY;
+    uint8_t srcX : 4;
+    uint8_t srcY : 4;
+    uint8_t dstX : 4;
+    uint8_t dstY : 4;
 };
+static_assert(BOARD_SIZE <= 16, "Move packs 4 bits per coordinate");
 
 // 'bottle0', 8x8px
 const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
@@ -82,11 +96,19 @@ const uint8_t *startPos[] = {pos0, pos1, pos2, pos3};
 struct GameState {
     Cell board[BOARD_SIZE][BOARD_SIZE];
     Piece curPlayer;
-    Player players[2];
     Piece winner;
-    uint8_t validMoveCount;
-    Move validMoves[4 * 8];
 };
+
+// Player slots and the precomputed move list for curPlayer live outside
+// GameState so AI search clones stay small (POD, 110 bytes).
+struct Player players[2];
+Move validMoves[4 * 8];
+uint8_t validMoveCount;
+
+// Per-search-level move-list snapshots for the L4 search: level 0 is the
+// root, minimax depths 3/2/1 use levels 1/2/3 (a node's list would otherwise
+// be clobbered by applyMove on its children).
+Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 Gamebuino gb;
 GameState gameState;
@@ -129,12 +151,12 @@ void initGame(uint8_t posIndex) {
     dirSel = 0;
     gameState.curPlayer = Piece::P0;
     gameState.winner = Piece::None;
-    gameState.validMoveCount = 0;
+    validMoveCount = 0;
 
-    gameState.players[0].id = Piece::P0;
-    gameState.players[0].level = AI_Level::Human;
-    gameState.players[1].id = Piece::P1;
-    gameState.players[1].level = AI_Level::L1; // hardcoded for P1
+    players[0].id = Piece::P0;
+    players[0].level = AI_Level::Human;
+    players[1].id = Piece::P1;
+    players[1].level = AI_Level::L1; // hardcoded for P1
     aiDelay = 0;
     phase = isAi(gameState.curPlayer) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
@@ -163,8 +185,7 @@ void initGame(uint8_t posIndex) {
 }
 
 bool isAi(Piece player) {
-    return gameState.players[player == Piece::P0 ? 0 : 1].level !=
-           AI_Level::Human;
+    return players[player == Piece::P0 ? 0 : 1].level != AI_Level::Human;
 }
 
 // Move to the next phase based on the current game state.
@@ -271,7 +292,7 @@ void drawPieceSelection(Piece player) {
         }
         gb.display.cursorX = 3;
         gb.display.cursorY = 0;
-        gb.display.print(gameState.validMoveCount);
+        gb.display.print(validMoveCount);
     }
 }
 
@@ -315,7 +336,7 @@ void handleAiTurn() {
         --aiDelay;
         return;
     }
-    if (gameState.validMoveCount == 0) {
+    if (validMoveCount == 0) {
         // Should not happen: defeat is detected when entering this phase.
         advanceTurn();
         return;
@@ -334,9 +355,227 @@ void handleGameOver() {
     }
 }
 
-// AI Level 1: uniform random selection among all valid moves.
 Move aiSelectMove(const GameState &gs) {
-    return gs.validMoves[rand() % gs.validMoveCount];
+    const AI_Level level = players[gs.curPlayer == Piece::P0 ? 0 : 1].level;
+    switch (level) {
+    case AI_Level::L1:
+        return aiRandom(gs);
+    case AI_Level::L2:
+        return aiGreedy(gs);
+    case AI_Level::L3:
+        return aiMinimax1(gs);
+    case AI_Level::L4:
+        return aiMinimax4(gs);
+    default:
+        return validMoves[0];
+    }
+}
+
+// Target bottle of the given player: P0 heads for Bottle1 (top-right),
+// P1 heads for Bottle0 (bottom-left).
+void targetBottle(Piece player, uint8_t &bx, uint8_t &by) {
+    if (player == Piece::P0) {
+        bx = BOARD_SIZE - 1;
+        by = 0;
+    } else {
+        bx = 0;
+        by = BOARD_SIZE - 1;
+    }
+}
+
+// Chebyshev (max-axis) distance between two cells.
+uint8_t chebyshevDist(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
+    int dx = (int)x0 - (int)x1;
+    int dy = (int)y0 - (int)y1;
+    if (dx < 0)
+        dx = -dx;
+    if (dy < 0)
+        dy = -dy;
+    return dx > dy ? dx : dy;
+}
+
+// Straight-line (Euclidean) distance between two cells.
+float straightLen(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
+    int dx = (int)x0 - (int)x1;
+    int dy = (int)y0 - (int)y1;
+    return sqrt((float)(dx * dx + dy * dy));
+}
+
+// AI Level 1: uniform random selection among all valid moves.
+Move aiRandom(const GameState &gs) {
+    (void)gs;
+    return validMoves[rand() % validMoveCount];
+}
+
+// AI Level 2: greedy — minimize Chebyshev distance to the opponent's bottle.
+Move aiGreedy(const GameState &gs) {
+    uint8_t bx, by;
+    targetBottle(gs.curPlayer, bx, by);
+    uint8_t bestIdx = 0;
+    uint8_t bestDist =
+        chebyshevDist(validMoves[0].dstX, validMoves[0].dstY, bx, by);
+    for (uint8_t i = 1; i < validMoveCount; ++i) {
+        uint8_t d =
+            chebyshevDist(validMoves[i].dstX, validMoves[i].dstY, bx, by);
+        if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+        }
+    }
+    return validMoves[bestIdx];
+}
+
+// AI Level 3: one-ply lookahead — simulate the opponent's greedy reply and
+// take the move with the best worst-case score.
+Move aiMinimax1(const GameState &gs) {
+    uint8_t oppX, oppY;
+    targetBottle(gs.curPlayer, oppX, oppY);
+    Move bestMove = validMoves[0];
+    float bestScore = -AI_INF;
+    for (uint8_t i = 0; i < validMoveCount; ++i) {
+        const Move &m = validMoves[i];
+        GameState boardCopy;
+        applyMove(gs, m, boardCopy);
+        if (boardCopy.winner != Piece::None) {
+            // we landed on the opponent's bottle: game over, we won
+            return m;
+        }
+        // opponent's best greedy reply: minimal distance to their own bottle
+        float worst = 0.0f;
+        if (validMoveCount > 0) {
+            uint8_t tx, ty;
+            targetBottle(boardCopy.curPlayer, tx, ty);
+            worst = AI_INF;
+            for (uint8_t j = 0; j < validMoveCount; ++j) {
+                float d = (float)chebyshevDist(validMoves[j].dstX,
+                                               validMoves[j].dstY, tx, ty);
+                if (d < worst)
+                    worst = d;
+            }
+        }
+        float ourReach = straightLen(m.dstX, m.dstY, oppX, oppY);
+        float score = -ourReach - worst * 0.5f;
+        if (score > bestScore) {
+            bestScore = score;
+            bestMove = m;
+        }
+    }
+    return bestMove;
+}
+
+// AI Level 4 evaluation: caps close to the opponent's bottle are worth more;
+// adjacency to the target bottle is a large bonus. Sign follows rootColor.
+float aiEvaluate(const GameState &gs, Piece rootColor) {
+    float score = 0.0f;
+    for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
+        for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
+            Piece p = static_cast<Piece>(gs.board[i][j].player);
+            if (p != Piece::P0 && p != Piece::P1)
+                continue;
+            // P0 approaches Bottle1, P1 approaches Bottle0
+            uint8_t d = (p == Piece::P0)
+                            ? chebyshevDist(i, j, BOARD_SIZE - 1, 0)
+                            : chebyshevDist(i, j, 0, BOARD_SIZE - 1);
+            float value = 10.0f / (float)(d + 1);
+            if (d == 1)
+                value += 50.0f; // adjacent to the target bottle
+            score += (p == rootColor) ? value : -value;
+        }
+    }
+    return score;
+}
+
+// AI Level 4: minimax with alpha-beta pruning; called with depth
+// AI_MAX_DEPTH-1 after the root move has been applied.
+float aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
+                float alpha, float beta, Piece rootColor) {
+    if (depth == 0)
+        return aiEvaluate(board, rootColor);
+    if (validMoveCount == 0) {
+        // current player has no legal moves: already defeated
+        return maximizing ? -AI_INF : AI_INF;
+    }
+
+    // Snapshot this node's move list (the globals hold the child lists after
+    // applyMove) and sort by distance to the current player's target bottle
+    // so alpha-beta prunes early; the minimizing player only tries the top
+    // few. Sorting happens in the global buffer, not on the stack.
+    const uint8_t slot = AI_MAX_DEPTH - depth;
+    Move *moves = aiMoveLists[slot];
+    uint8_t count = validMoveCount;
+    for (uint8_t i = 0; i < count; ++i)
+        moves[i] = validMoves[i];
+    uint8_t tx, ty;
+    targetBottle(board.curPlayer, tx, ty);
+    for (uint8_t i = 1; i < count; ++i) {
+        Move m = moves[i];
+        uint8_t d = chebyshevDist(m.dstX, m.dstY, tx, ty);
+        uint8_t j = i;
+        while (j > 0 && chebyshevDist(moves[j - 1].dstX, moves[j - 1].dstY, tx,
+                                      ty) > d) {
+            moves[j] = moves[j - 1];
+            --j;
+        }
+        moves[j] = m;
+    }
+    if (!maximizing && count > AI_MIN_BRANCHING)
+        count = AI_MIN_BRANCHING;
+
+    float best = maximizing ? -AI_INF : AI_INF;
+    for (uint8_t i = 0; i < count; ++i) {
+        GameState cloned;
+        applyMove(board, moves[i], cloned);
+        if (cloned.winner != Piece::None) {
+            // the mover captured the target bottle
+            return board.curPlayer == rootColor ? AI_INF : -AI_INF;
+        }
+        float score =
+            aiMinimax(cloned, depth - 1, !maximizing, alpha, beta, rootColor);
+        if (maximizing) {
+            if (score > best)
+                best = score;
+            if (best > alpha)
+                alpha = best;
+        } else {
+            if (score < best)
+                best = score;
+            if (best < beta)
+                beta = best;
+        }
+        if (beta <= alpha)
+            break; // alpha-beta prune
+    }
+    return best;
+}
+
+// AI Level 4: root search — apply each move, then minimax with alpha-beta.
+Move aiMinimax4(const GameState &gs) {
+    const Piece rootColor = gs.curPlayer;
+    Move *moves = aiMoveLists[0];
+    uint8_t count = validMoveCount;
+    for (uint8_t i = 0; i < count; ++i)
+        moves[i] = validMoves[i];
+    Move bestMove = moves[0];
+    float bestScore = -AI_INF;
+    float alpha = -AI_INF;
+    const float beta = AI_INF;
+    for (uint8_t i = 0; i < count; ++i) {
+        GameState cloned;
+        applyMove(gs, moves[i], cloned);
+        float score;
+        if (cloned.winner != Piece::None)
+            score = AI_INF; // immediate win
+        else
+            score = aiMinimax(cloned, AI_MAX_DEPTH - 1, false, alpha, beta,
+                              rootColor);
+        if (score > bestScore) {
+            bestScore = score;
+            bestMove = moves[i];
+            if (bestScore > alpha)
+                alpha = bestScore;
+        }
+    }
+    return bestMove;
 }
 
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
@@ -370,7 +609,7 @@ void applyMove(const GameState &gs, const Move &m, GameState &newState) {
     newState.board[m.dstX][m.dstY].player = piece.player;
     newState.board[m.srcX][m.srcY].player = Piece::None;
     updateValidMoves(newState);
-    if (newState.winner == Piece::None && newState.validMoveCount == 0) {
+    if (newState.winner == Piece::None && validMoveCount == 0) {
         // no valid moves for current player
         newState.winner =
             (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
@@ -442,7 +681,7 @@ bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player) {
 
 void updateValidMoves(GameState &gs) {
     uint8_t dstX, dstY, dir;
-    gs.validMoveCount = 0;
+    validMoveCount = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
             Cell &piece = gs.board[i][j];
@@ -453,7 +692,8 @@ void updateValidMoves(GameState &gs) {
                 for (uint8_t k = 0; k < 8; ++k) {
                     if (relPos(i, j, static_cast<Direction>(k), 1, dstX,
                                dstY)) {
-                        if (canMoveTo(gs, dstX, dstY, piece.player))
+                        if (canMoveTo(gs, dstX, dstY,
+                                      static_cast<Piece>(piece.player)))
                             piece.dir |= (1 << k);
                         auto p = gs.board[dstX][dstY].player;
                         if (p == Piece::P0 || p == Piece::P1)
@@ -467,7 +707,9 @@ void updateValidMoves(GameState &gs) {
                             for (uint8_t n = 2; n <= piece.distance; ++n) {
                                 if (!relPos(i, j, static_cast<Direction>(k), n,
                                             dstX, dstY) ||
-                                    !canMoveTo(gs, dstX, dstY, piece.player)) {
+                                    !canMoveTo(
+                                        gs, dstX, dstY,
+                                        static_cast<Piece>(piece.player))) {
                                     piece.dir &= ~(1 << k); // invalid direction
                                     break;
                                 }
@@ -481,11 +723,13 @@ void updateValidMoves(GameState &gs) {
                 if (piece.player == gs.curPlayer) {
                     for (uint8_t k = 0; k < 8; ++k) {
                         if (piece.dir & (1 << k)) {
-                            Move &m = gs.validMoves[gs.validMoveCount++];
+                            Move &m = validMoves[validMoveCount++];
                             m.srcX = i;
                             m.srcY = j;
                             relPos(i, j, static_cast<Direction>(k),
-                                   piece.distance, m.dstX, m.dstY);
+                                   piece.distance, dstX, dstY);
+                            m.dstX = dstX;
+                            m.dstY = dstY;
                         }
                     }
                 }
