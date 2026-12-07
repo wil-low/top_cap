@@ -18,16 +18,18 @@ game. This file routes agents to the right documentation.
 doc/                          documentation (read the table above)
 tests/                        host-side logic/AI tests (see tests/README.md)
 src/gamebuino/
-  top_cap/top_cap.ino         the entire game — all logic, AI, rendering
+  top_cap/top_cap.ino         Gamebuino UI: phase state machine, input,
+                              rendering
+  top_cap/core.h, core.cpp    pure game logic: rules, move engine, AI
   Makefile                    arduino-cli build (fqbn arduino:avr:uno)
   build/, bin/                generated artifacts, do not edit
 .vscode/                      editor config (see Formatting below)
 .clang-format                 formatter configuration (not run automatically)
 ```
 
-The project is a single translation unit: there are no headers or separate
-modules. Look for whole-game concerns in `top_cap.ino` before assuming a
-file exists elsewhere.
+The pure game logic lives in `core.h`/`core.cpp` (no Arduino dependencies),
+compiled into both the sketch and the host-side tests; `top_cap.ino` holds
+only the Gamebuino UI layer.
 
 ## Formatting
 

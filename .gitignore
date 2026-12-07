@@ -1,4 +1,3 @@
 bin/
 build/
-tests/logic.h
 tests/ai_matrix

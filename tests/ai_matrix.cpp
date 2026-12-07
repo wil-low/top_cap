@@ -9,7 +9,7 @@
 //       winner = the surviving player (P0 or P1)
 // Games that exceed the turn limit count as stalemate draws. The limit is
 // test-only; the game itself has no turn limit.
-#include "logic.h"
+#include "core.h"
 #include <cstdio>
 #include <cstdlib>
 
@@ -23,23 +23,7 @@ static void setupGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
     players[0].level = p0Level;
     players[1].id = Piece::P1;
     players[1].level = p1Level;
-    for (int i = 0; i < BOARD_SIZE; ++i)
-        for (int j = 0; j < BOARD_SIZE; ++j)
-            gs.board[i][j].player = Piece::None;
-    gs.board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
-    gs.board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
-    auto p = startPos[posIndex % 4];
-    uint8_t x, y;
-    for (int i = 0; i < 4; ++i) {
-        x = pgm_read_byte(p++);
-        y = pgm_read_byte(p++);
-        gs.board[x][y].player = Piece::P0;
-    }
-    for (int i = 0; i < 4; ++i) {
-        x = pgm_read_byte(p++);
-        y = pgm_read_byte(p++);
-        gs.board[x][y].player = Piece::P1;
-    }
+    initBoard(gs, posIndex % 4);
     updateValidMoves(gs);
 }
 
@@ -87,7 +71,7 @@ int main(int argc, char **argv) {
     int n = atoi(argv[3]);
     // Test-only safety net: games longer than this count as stalemate
     // draws. The game itself has no turn limit.
-    int turnLimit = argc > 4 ? atoi(argv[4]) : 1000;
+    int turnLimit = argc > 4 ? atoi(argv[4]) : 300;
     bool swap = argc > 5 && atoi(argv[5]) == 1; // ai side plays first (P0)
 
     GameState gs;

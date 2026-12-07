@@ -1,26 +1,24 @@
 # Top-Cap AI Tests
 
-Host-side tests for the game logic and AI levels. The Arduino sketch is a
-single `.ino` with auto-generated prototypes; these tests extract the pure
-logic (everything except Gamebuino UI/hardware code) and compile it natively.
+Host-side tests for the game logic and AI levels. The pure game logic lives
+in `src/gamebuino/top_cap/core.h`/`core.cpp` (no Arduino dependencies) and
+is compiled directly by these tests — the same code the sketch runs.
 
 ## Files
 
-- `gen_logic.py` — extracts the game logic from
-  `src/gamebuino/top_cap/top_cap.ino` into `logic.h` (strips drawing/input/
-  setup/loop, adds forward declarations). Re-run after changing the sketch.
 - `ai_matrix.cpp` — plays `AI_Level` (ai side) vs `AI_Level` (opponent) for
   N games across the four start layouts; reports wins/losses/stalemates.
-- `run.sh` — regenerate `logic.h`, build `ai_matrix`, run the matrix.
+- `run.sh` — build `ai_matrix` against the sketch's `core.cpp`, run the
+  matrix.
 
 ## Usage
 
 ```sh
 ./run.sh                                  # full matrix
-./ai_matrix 4 3 100 1000 1                # L4 (as P0) vs L3, 100 games, 1000-move limit
+./ai_matrix 4 3 100 300 1                   # L4 (as P0) vs L3, 100 games, 300-move limit
 ```
 
-`ai_matrix` arguments: `<aiLevel> <oppLevel> <games> [turnLimit=1000]
+`ai_matrix` arguments: `<aiLevel> <oppLevel> <games> [turnLimit=300]
 [swap=0]`. `swap=1` makes the ai side play P0 (first player).
 
 The turn limit is test-only: games exceeding it count as stalemate draws.

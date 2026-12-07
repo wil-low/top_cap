@@ -5,7 +5,9 @@ SIM_PATH=$(HOME)/Arduino/Simbuino4Web-patched/hex
 SRC_PATH=top_cap
 
 DEPS= \
-	$(SRC_PATH)/top_cap.ino
+	$(SRC_PATH)/top_cap.ino \
+	$(SRC_PATH)/core.h \
+	$(SRC_PATH)/core.cpp
 
 all: bin/TOP_CAP.HEX
 

@@ -9,15 +9,17 @@ design.
 ```
 doc/                    project documentation
 src/gamebuino/
-  top_cap/top_cap.ino   entire game: logic, AI, rendering
+  top_cap/top_cap.ino   Gamebuino UI: phase state machine, input, rendering
+  top_cap/core.h/.cpp   pure game logic: rules, move engine, AI
   Makefile              build with arduino-cli (avr:uno)
   build/                build artifacts
   bin/TOP_CAP.HEX       flashable firmware
 ```
 
-Everything lives in a single translation unit (`top_cap.ino`), structured in
-layers top-down: `setup`/`loop` → phase state machine → input handlers and
-AI → move engine → rendering helpers.
+The pure game logic lives in `core.h`/`core.cpp` (no Arduino dependencies)
+and is compiled as-is into the sketch and the host-side tests; `top_cap.ino`
+holds only the Gamebuino UI layer, structured top-down: `setup`/`loop` →
+phase state machine → input handlers → rendering helpers.
 
 ## Entry Points
 
@@ -44,14 +46,14 @@ All state is plain-POD structs, so state snapshots are simple assignments
 | `GameState` | `board[6][6]`, `curPlayer`, `winner` — 74 bytes, kept lean so AI search clones stay cheap |
 
 `players[2]`, `validMoves[4*8]` / `validMoveCount` (for `curPlayer`) and the
-L4 search's per-level move-list snapshots (`aiMoveLists`) are file-scope
-globals outside `GameState`.
+L4 search's per-level move-list snapshots (`aiMoveLists`) are globals in
+`core.cpp`, outside `GameState`.
 
 Board coordinates are `(x, y)` with the board drawn at `BOARD_X, BOARD_Y`
 with `CELL_SIZE`-px cells. Fixed corners: `Bottle0` at `(0, BOARD_SIZE-1)`,
 `Bottle1` at `(BOARD_SIZE-1, 0)`.
 
-Four start layouts (`pos0`–`pos3` in PROGMEM, indexed by `startPosition`)
+Four start layouts (`pos0`–`pos3` in `core.cpp`, indexed by `startPosition`)
 implement the setup variant from rules.md plus one alternate.
 
 ## State Machine
