@@ -50,4 +50,4 @@ make sim                          # build + launch Simbuino4Web simulator
 
 - Game state is POD-only by design so AI search levels can snapshot with a
   plain struct assignment; keep new state POD-friendly.
-- AI levels are selected in `initGame` (P1 is currently hardcoded to `L1`).
+- AI levels are selected in `initGame` (P1 is currently hardcoded to `L4`).
