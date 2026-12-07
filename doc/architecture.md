@@ -117,20 +117,19 @@ slide ends; input is ignored during the slide.
 ## AI
 
 `aiSelectMove(const GameState &gs)` dispatches on the AI player's level
-(patterned on braverats' `ai_move()`); see [strategy.md](strategy.md) for the
-algorithms:
+through the `aiConfigs` table; see [strategy.md](strategy.md) for the
+parameters and algorithms:
 
-- **L1** (`aiRandom`): uniform random choice from `validMoves`.
-- **L2** (`aiGreedy`): minimize Chebyshev distance to the opponent's bottle.
-- **L3** (`aiMinimax1`): one-ply lookahead against the opponent's greedy
-  reply.
-- **L4** (`aiMinimax4`): depth-4 minimax with alpha-beta pruning and move
-  sorting. Because `applyMove` overwrites the global `validMoves`, each
-  search level keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is
-  the root; minimax depths 3/2/1 use levels 1/2/3).
+- Every level runs the same engine: `aiSearch` (root search with a
+  blunder check) → `aiMinimax` with alpha-beta pruning and move sorting.
+  A level's `aiConfig` sets depth, beam width, leaf-eval noise and blunder
+  chance (L1: depth 1, sloppy … L4: depth 4, occasional slips).
+- Because `applyMove` overwrites the global `validMoves`, each search level
+  keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is the root;
+  deeper minimax levels use levels 1..3).
 
 RAM budget: globals use ~1.1 KB of the ATmega328's 2 KB; the worst-case L4
-stack chain (`handleAiTurn` → `aiMinimax4` → 3×`aiMinimax` → `aiEvaluate`)
+stack chain (`handleAiTurn` → `aiSearch` → 3×`aiMinimax` → `aiEvaluate`)
 uses ~560 B of the remaining ~940 B.
 
 `handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, then

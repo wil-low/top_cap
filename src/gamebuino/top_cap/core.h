@@ -56,11 +56,25 @@ inline int16_t winScore(bool capture, uint8_t ply, bool rootWins) {
                     (int16_t)((ply - 1) * AI_WIN_PLY_PENALTY);
     return rootWins ? score : (int16_t)-score;
 }
-// Depth 4 (1 root move + 3 in minimax). Fits in 2 KB SRAM only because
-// GameState is a lean 74-byte clone (players/validMoves live outside it)
-// and Move packs to 2 bytes.
-const uint8_t AI_MAX_DEPTH = 4;     // L4: 1 root move + 3 in minimax
-const uint8_t AI_MIN_BRANCHING = 6; // L4: minimizing player tries top 6 moves
+// Maximum search depth across all levels (L4 searches 4 plies). aiMoveLists
+// is sized for this. Fits in 2 KB SRAM only because GameState is a lean
+// 74-byte clone (players/validMoves live outside it) and Move packs to 2
+// bytes.
+const uint8_t AI_MAX_DEPTH = 4;
+
+// Per-level AI tuning (see doc/strategy.md). `depth` is the number of plies
+// searched (the root move counts as one); `beam` is the number of candidate
+// moves considered at minimizing nodes (0 = all); `noise` is the amplitude
+// of random jitter added to leaf evaluations in 1/16-point units (0 = none);
+// `blunderPct` is the percent chance of playing a uniformly random legal
+// move instead of the searched choice.
+struct aiConfig {
+    uint8_t depth;
+    uint8_t beam;
+    int16_t noise;
+    uint8_t blunderPct;
+};
+extern const aiConfig aiConfigs[4]; // indexed by AI_Level - 1 (L1..L4)
 
 // player and distance pack 4 bits each (Piece <= 4, adjacent-cap count
 // <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 74 B.
@@ -116,23 +130,23 @@ void updateValidMoves(GameState &gs);
 void applyMove(const GameState &gs, const Move &m, GameState &newState);
 // outMove (optional): the move that was applied, for UI animation.
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
-               uint8_t direction, GameState &newState,
-               Move *outMove = 0);
+               uint8_t direction, GameState &newState, Move *outMove = 0);
 
 // AI.
 bool isAi(Piece player);
 Move aiSelectMove(const GameState &gs);
 void targetBottle(Piece player, uint8_t &bx, uint8_t &by);
 uint8_t chebyshevDist(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
-// Straight-line distance in 1/16-cell units (integer sqrt).
-int16_t straightLen16(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1);
 Move aiRandom(const GameState &gs);
-Move aiGreedy(const GameState &gs);
-Move aiMinimax1(const GameState &gs);
 // Evaluation in 1/16-point units (see EVAL_VALUE in core.cpp).
 int16_t aiEvaluate(const GameState &gs, Piece rootColor);
+// Root search for one AI turn: blunder check, then minimax over the legal
+// moves. Returns the chosen move without applying it.
+Move aiSearch(const GameState &gs, const aiConfig &cfg);
+// Minimax node: `rootDepth` is the total plies searched (for ply numbering
+// and move-list slots); `cfg` carries the beam width and leaf noise.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
-                  int16_t alpha, int16_t beta, Piece rootColor);
-Move aiMinimax4(const GameState &gs);
+                  int16_t alpha, int16_t beta, Piece rootColor,
+                  uint8_t rootDepth, const aiConfig &cfg);
 
 #endif // TOP_CAP_CORE_H

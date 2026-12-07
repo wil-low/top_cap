@@ -5,6 +5,7 @@
 // win the tie.
 #include "core.h"
 #include <cstdio>
+#include <cstdlib>
 
 int main() {
     players[0].id = Piece::P0;
@@ -38,9 +39,12 @@ int main() {
         return 1;
     }
 
-    Move m = aiMinimax4(gs);
+    // L4 has a 5% blunder chance; seed so the blunder check passes (the
+    // capture is an immediate root win, so noise cannot override it).
+    srand(0);
+    Move m = aiSelectMove(gs);
     if (!(m.srcX == 2 && m.srcY == 3 && m.dstX == 0 && m.dstY == 5)) {
-        printf("FAIL: aiMinimax4 picks (%d,%d)->(%d,%d), expected the base "
+        printf("FAIL: L4 picks (%d,%d)->(%d,%d), expected the base "
                "capture (2,3)->(0,5)\n",
                m.srcX, m.srcY, m.dstX, m.dstY);
         return 1;

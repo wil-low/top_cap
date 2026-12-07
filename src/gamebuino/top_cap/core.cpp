@@ -46,20 +46,22 @@ bool isAi(Piece player) {
     return players[player == Piece::P0 ? 0 : 1].level != AI_Level::Human;
 }
 
+// Per-level tuning (see doc/strategy.md): depth = plies searched, beam =
+// candidates per minimizing node (0 = all), noise = leaf-eval jitter
+// amplitude in 1/16-point units, blunderPct = percent chance of a uniformly
+// random legal move.
+const aiConfig aiConfigs[4] = {
+    {1, 0, 20, 50}, // L1: own move only, big noise, frequent blunders
+    {2, 0, 10, 25}, // L2: sees the opponent's best reply, occasional blunder
+    {3, 6, 4, 10},  // L3: 3-ply search, narrow beam, rare blunder
+    {4, 6, 4, 5},   // L4: full strength, occasional slips
+};
+
 Move aiSelectMove(const GameState &gs) {
     const AI_Level level = players[gs.curPlayer == Piece::P0 ? 0 : 1].level;
-    switch (level) {
-    case AI_Level::L1:
-        return aiRandom(gs);
-    case AI_Level::L2:
-        return aiGreedy(gs);
-    case AI_Level::L3:
-        return aiMinimax1(gs);
-    case AI_Level::L4:
-        return aiMinimax4(gs);
-    default:
+    if (level == AI_Level::Human)
         return validMoves[0];
-    }
+    return aiSearch(gs, aiConfigs[static_cast<int>(level) - 1]);
 }
 
 // Target bottle of the given player: P0 heads for Bottle1 (top-right),
@@ -85,83 +87,46 @@ uint8_t chebyshevDist(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
     return dx > dy ? dx : dy;
 }
 
-// Straight-line (Euclidean) distance between two cells in 1/16-cell units
-// (integer sqrt). Coordinates fit the board, so dx*dx + dy*dy <= 50 and
-// the result <= 113.
-int16_t straightLen16(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
-    int dx = (int)x0 - (int)x1;
-    int dy = (int)y0 - (int)y1;
-    int s = (dx * dx + dy * dy) << 8; // sqrt scaled by 16 (16^2 = 256)
-    int r = 0;
-    while ((r + 1) * (r + 1) <= s)
-        ++r;
-    return (int16_t)r;
-}
-
-// AI Level 1: uniform random selection among all valid moves.
+// Uniform random selection among all valid moves. Used by the tests to play
+// for the human side; no AI level uses it anymore (L1 is minimax-based).
 Move aiRandom(const GameState &gs) {
     (void)gs;
     return validMoves[rand() % validMoveCount];
 }
 
-// AI Level 2: greedy — minimize Chebyshev distance to the opponent's bottle.
-Move aiGreedy(const GameState &gs) {
-    uint8_t bx, by;
-    targetBottle(gs.curPlayer, bx, by);
-    uint8_t bestIdx = 0;
-    uint8_t bestDist =
-        chebyshevDist(validMoves[0].dstX, validMoves[0].dstY, bx, by);
-    for (uint8_t i = 1; i < validMoveCount; ++i) {
-        uint8_t d =
-            chebyshevDist(validMoves[i].dstX, validMoves[i].dstY, bx, by);
-        if (d < bestDist) {
-            bestDist = d;
-            bestIdx = i;
-        }
-    }
-    return validMoves[bestIdx];
-}
-
-// AI Level 3: one-ply lookahead — simulate the opponent's greedy reply and
-// take the move with the best worst-case score.
-Move aiMinimax1(const GameState &gs) {
-    uint8_t oppX, oppY;
-    targetBottle(gs.curPlayer, oppX, oppY);
-    // Snapshot our move list: applyMove below overwrites the globals with
-    // the opponent's list, which would otherwise leak into this loop.
+// Root search for one AI turn. With blunderPct probability, play a uniformly
+// random legal move; otherwise score every legal move (immediate wins get a
+// winScore) and keep the best. Noise is applied inside aiMinimax at the
+// leaves, not to win scores.
+Move aiSearch(const GameState &gs, const aiConfig &cfg) {
+    if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct)
+        return validMoves[rand() % validMoveCount];
+    const Piece rootColor = gs.curPlayer;
+    Move *moves = aiMoveLists[0];
     const uint8_t count = validMoveCount;
-    Move moves[4 * 8];
     for (uint8_t i = 0; i < count; ++i)
         moves[i] = validMoves[i];
     Move bestMove = moves[0];
     int16_t bestScore = -AI_INF;
+    int16_t alpha = -AI_INF;
+    const int16_t beta = AI_INF;
     for (uint8_t i = 0; i < count; ++i) {
-        const Move &m = moves[i];
-        GameState boardCopy;
-        applyMove(gs, m, boardCopy);
-        if (boardCopy.winner != Piece::None) {
-            // we landed on the opponent's bottle: game over, we won
-            return m;
-        }
-        // opponent's best greedy reply: minimal distance to their own bottle
-        int16_t worst = 0;
-        if (validMoveCount > 0) {
-            uint8_t tx, ty;
-            targetBottle(boardCopy.curPlayer, tx, ty);
-            worst = AI_INF;
-            for (uint8_t j = 0; j < validMoveCount; ++j) {
-                int16_t d = (int16_t)chebyshevDist(validMoves[j].dstX,
-                                                   validMoves[j].dstY, tx, ty);
-                if (d < worst)
-                    worst = d;
-            }
-        }
-        int16_t ourReach = straightLen16(m.dstX, m.dstY, oppX, oppY);
-        // score = -ourReach - worst * 0.5, in 1/16 units (worst * 8)
-        int16_t score = (int16_t)(-ourReach - worst * 8);
+        GameState cloned;
+        applyMove(gs, moves[i], cloned);
+        int16_t score;
+        if (cloned.winner != Piece::None)
+            // immediate win: capture beats stalemate, both beat later wins
+            score = winScore(cloned.winner == Piece::Bottle0 ||
+                                 cloned.winner == Piece::Bottle1,
+                             1, true);
+        else
+            score = aiMinimax(cloned, cfg.depth - 1, false, alpha, beta,
+                              rootColor, cfg.depth, cfg);
         if (score > bestScore) {
             bestScore = score;
-            bestMove = m;
+            bestMove = moves[i];
+            if (bestScore > alpha)
+                alpha = bestScore;
         }
     }
     return bestMove;
@@ -192,14 +157,20 @@ int16_t aiEvaluate(const GameState &gs, Piece rootColor) {
     return score;
 }
 
-// AI Level 4: minimax with alpha-beta pruning; called with depth
-// AI_MAX_DEPTH-1 after the root move has been applied.
+// Minimax node with alpha-beta pruning. `rootDepth` is the total plies
+// searched for this turn (ply numbering and move-list slots are relative to
+// it); called with depth rootDepth-1 after the root move has been applied.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
-                  int16_t alpha, int16_t beta, Piece rootColor) {
-    if (depth == 0)
-        return aiEvaluate(board, rootColor);
+                  int16_t alpha, int16_t beta, Piece rootColor,
+                  uint8_t rootDepth, const aiConfig &cfg) {
+    if (depth == 0) {
+        int16_t score = aiEvaluate(board, rootColor);
+        if (cfg.noise > 0)
+            score += (int16_t)(rand() % (2 * (int)cfg.noise + 1)) - cfg.noise;
+        return score;
+    }
     // ply number of the moves made at this node (the root move was ply 1)
-    const uint8_t ply = AI_MAX_DEPTH - depth + 1;
+    const uint8_t ply = rootDepth - depth + 1;
     if (validMoveCount == 0) {
         // current player has no legal moves: already defeated
         return winScore(false, ply, !maximizing);
@@ -208,8 +179,8 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
     // Snapshot this node's move list (the globals hold the child lists after
     // applyMove) and sort by distance to the current player's target bottle
     // so alpha-beta prunes early; the minimizing player only tries the top
-    // few. Sorting happens in the global buffer, not on the stack.
-    const uint8_t slot = AI_MAX_DEPTH - depth;
+    // `beam` of them. Sorting happens in the global buffer, not on the stack.
+    const uint8_t slot = rootDepth - depth;
     Move *moves = aiMoveLists[slot];
     uint8_t count = validMoveCount;
     for (uint8_t i = 0; i < count; ++i)
@@ -227,8 +198,8 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
         }
         moves[j] = m;
     }
-    if (!maximizing && count > AI_MIN_BRANCHING)
-        count = AI_MIN_BRANCHING;
+    if (!maximizing && cfg.beam && count > cfg.beam)
+        count = cfg.beam;
 
     int16_t best = maximizing ? -AI_INF : AI_INF;
     for (uint8_t i = 0; i < count; ++i) {
@@ -240,8 +211,8 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                             cloned.winner == Piece::Bottle1);
             return winScore(capture, ply, board.curPlayer == rootColor);
         }
-        int16_t score =
-            aiMinimax(cloned, depth - 1, !maximizing, alpha, beta, rootColor);
+        int16_t score = aiMinimax(cloned, depth - 1, !maximizing, alpha, beta,
+                                  rootColor, rootDepth, cfg);
         if (maximizing) {
             if (score > best)
                 best = score;
@@ -257,39 +228,6 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
             break; // alpha-beta prune
     }
     return best;
-}
-
-// AI Level 4: root search — apply each move, then minimax with alpha-beta.
-Move aiMinimax4(const GameState &gs) {
-    const Piece rootColor = gs.curPlayer;
-    Move *moves = aiMoveLists[0];
-    uint8_t count = validMoveCount;
-    for (uint8_t i = 0; i < count; ++i)
-        moves[i] = validMoves[i];
-    Move bestMove = moves[0];
-    int16_t bestScore = -AI_INF;
-    int16_t alpha = -AI_INF;
-    const int16_t beta = AI_INF;
-    for (uint8_t i = 0; i < count; ++i) {
-        GameState cloned;
-        applyMove(gs, moves[i], cloned);
-        int16_t score;
-        if (cloned.winner != Piece::None)
-            // immediate win: capture beats stalemate, both beat later wins
-            score = winScore(cloned.winner == Piece::Bottle0 ||
-                                 cloned.winner == Piece::Bottle1,
-                             1, true);
-        else
-            score = aiMinimax(cloned, AI_MAX_DEPTH - 1, false, alpha, beta,
-                              rootColor);
-        if (score > bestScore) {
-            bestScore = score;
-            bestMove = moves[i];
-            if (bestScore > alpha)
-                alpha = bestScore;
-        }
-    }
-    return bestMove;
 }
 
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,

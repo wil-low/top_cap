@@ -16,9 +16,12 @@ is compiled directly by these tests — the same code the sketch runs.
   equally fast forced win (position observed in a real game).
 - `ai_legal.cpp` — regression: every `aiSelectMove` result must be a legal
   move of the current player (catches the `aiMinimax1` global-list bug).
-- `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal` against the
-  sketch's `core.cpp`, run `ai_capture`, `ai_legal`, `ai_anim`, then the
-  matrix.
+- `ai_params.cpp` — verifies every `aiConfig` knob (depth, beam, noise,
+  blunderPct) changes AI play, that the zero-noise/zero-blunder configs are
+  deterministic, and that `aiSelectMove` dispatches through `aiConfigs`.
+- `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal`/`ai_params`
+  against the sketch's `core.cpp`, run the three regression tests plus
+  `ai_params`, then the matrix.
 
 ## Usage
 
@@ -43,15 +46,21 @@ The game itself has no turn limit.
 
 ## Known results (200 games per line unless noted)
 
+All four levels share one minimax engine, tuned by `aiConfig` (see
+`doc/strategy.md`); the ladder below is the resulting strength ramp.
+
 | Matchup | Result |
 |---------|--------|
-| L1 vs L1 | ~50/50 |
-| L2 vs L1 | ~97% |
-| L3 vs L1 | ~93% |
-| L4 vs L1 | 100% |
-| L3 vs L2 | ~25% |
-| L4 vs L2 | 100% |
-| L4 vs L3 | 100% (L4 as P1 and as P0) |
+| L1 vs random (`Human` slot = `aiRandom`) | ~81–83% (both sides) |
+| L1 vs L1 | ~54/46 |
+| L2 vs L1 | ~78% |
+| L3 vs L1 | ~97% |
+| L4 vs L1 | ~100% |
+| L3 vs L2 | ~77% |
+| L4 vs L2 | ~92% |
+| L4 vs L3 | ~77–81% (L4 as P1 and as P0) |
+| L3 mirror | ~50/50 |
+| L4 mirror | ~53/47 (varies — L4 has noise/blunder) |
 
 ## Note: old L3 results were buggy
 
