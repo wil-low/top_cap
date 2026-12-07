@@ -83,6 +83,9 @@ void setup() {
 void loop() {
     // Main loop.
     if (gb.update()) {
+        // BTN_C leaves the board screen at any time
+        if (gb.buttons.pressed(BTN_C) && phase != Phase::Setup)
+            enterSetup();
         if (slideActive) {
             // a confirmed move slides into place before it is committed
             if (++slideFrame >= SLIDE_FRAMES) {
@@ -425,11 +428,15 @@ void handleAiTurn() {
 
 void handleGameOver() {
     ++gameOverFrames;
-    if (gb.buttons.pressed(BTN_C)) {
-        // back to the setup screen for the next game
-        phase = Phase::Setup;
-        setupRow = 0;
-    }
+}
+
+// Leave the board and return to the setup screen, cancelling any running
+// move animations.
+void enterSetup() {
+    phase = Phase::Setup;
+    setupRow = 0;
+    slideActive = false;
+    aiAnimActive = false;
 }
 
 void handleSetup() {

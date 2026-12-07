@@ -270,8 +270,8 @@ All four levels are implemented (`aiRandom`, `aiGreedy`, `aiMinimax1`,
 `aiMinimax4`, dispatched by `aiSelectMove`). The setup screen
 (`Phase::Setup`) picks the levels and layout — defaults `players[0]` Human,
 `players[1]` = `AI_Level::L4`, layout 1; PRESS A starts the game and BTN_C
-after game over returns to the screen. The AI is driven by the `Phase`
-state machine:
+returns to the screen from any point on the board. The AI is driven by the
+`Phase` state machine:
 after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
 waits `AI_DELAY_FRAMES`, then replays the chosen move as button presses
 (see `doc/architecture.md`).

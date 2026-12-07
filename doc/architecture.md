@@ -61,7 +61,7 @@ implement the setup variant from rules.md plus one alternate.
 `loop()` switches on the global `phase`:
 
 ```
-  startup / BTN_C (after game over)
+  startup / BTN_C (from any board phase)
             │
             ▼
         Setup ◄── choose P0/P1 levels + start layout
@@ -84,7 +84,8 @@ implement the setup variant from rules.md plus one alternate.
   (arming `aiDelay = AI_DELAY_FRAMES` so the position is visible); else
   `HumanTurn`.
 - `initGame()` computes the starting phase from the levels picked on the
-  setup screen; `handleGameOver()` returns to `Setup` on BTN_C.
+  setup screen; `enterSetup()` (triggered by BTN_C anywhere on the board)
+  returns to `Setup` and cancels any running move animations.
 
 ## Move Engine
 
