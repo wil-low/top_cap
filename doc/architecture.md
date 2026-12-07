@@ -124,6 +124,8 @@ direction), **B** cycles direction, **A** confirms the move. In `GameOver`,
 
 ## Build & Run
 
-`make` in `src/gamebuino/` compiles with `arduino-cli --fqbn arduino:avr:uno`
-into `build/` and copies `bin/TOP_CAP.HEX` into the Simbuino4Web simulator
-directory. `make sim` launches the simulator; `make clean` removes artifacts.
+`make all` in `src/gamebuino/` compiles with `arduino-cli --fqbn
+arduino:avr:uno` into `build/` and copies `bin/TOP_CAP.HEX` into the
+Simbuino4Web simulator directory — it builds only and does not launch the
+emulator. `make sim` builds and then launches the simulator; `make clean`
+removes artifacts.
