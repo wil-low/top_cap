@@ -217,18 +217,42 @@ void drawBoard() {
     drawPieceSelection(gameState.curPlayer);
 }
 
+// 3x2 AI level badge rows (bit 0..2 = left..right pixel); the black pixel
+// count equals the level number (L1 = 1 pixel ... L4 = 4 pixels).
+// Indexed [row][level-1]; Human gets no badge.
+static const uint8_t LEVEL_BADGE[2][4] = {{0, 0, 0, 2}, {2, 5, 7, 7}};
+
+// Draw a 3x2 AI level badge with its top-left corner at (x, y).
+void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
+    if (level == AI_Level::Human)
+        return;
+    const uint8_t col = static_cast<uint8_t>(level) - 1;
+    for (uint8_t row = 0; row < 2; ++row)
+        for (uint8_t bit = 0; bit < 3; ++bit)
+            if (LEVEL_BADGE[row][col] & (1 << bit))
+                gb.display.drawPixel(x + bit, y + row);
+}
+
 void drawPieceSelection(Piece player) {
     // whose turn is
     gb.display.setColor(BLACK);
-    if (player == Piece::P0) {
-        gb.display.cursorX = 3;
-        gb.display.cursorY = 41;
-        gb.display.print("P0");
-    } else {
-        gb.display.cursorX = 71;
-        gb.display.cursorY = 1;
-        gb.display.print("P1");
-    }
+    gb.display.cursorX = 4;
+    gb.display.cursorY = 38;
+    gb.display.print("P0");
+
+    gb.display.cursorX = 72;
+    gb.display.cursorY = 5;
+    gb.display.print("P1");
+
+    if (player == Piece::P0)
+        gb.display.drawFastHLine(4, 45, 7);
+    else
+        gb.display.drawFastHLine(72, 12, 7);
+
+    // level badges in the screen corners: P0's above the bottom-left text,
+    // P1's below the top-right text
+    drawLevelBadge(6, 34, players[0].level);
+    drawLevelBadge(74, 1, players[1].level);
     if (gameState.winner != Piece::None) {
         // blink the overlay: 1 s shown, 1 s hidden, revealing the board
         if (((gameOverFrames - 1) / OVERLAY_PERIOD_FRAMES) % 2 != 0)
