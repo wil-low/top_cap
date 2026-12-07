@@ -236,6 +236,25 @@ threat proximity.
 multi-step threat analysis). Full-struct copies per node limit practical
 depth.
 
+### Mirror Matches (L4 vs L4)
+
+L4 is fully deterministic (fixed move ordering, no randomness), so each
+start layout plays out identically every run. Measured with
+`tests/ai_matrix.cpp`-style replays at a 100 000-move cap:
+
+| Layout | Outcome | Moves |
+|--------|---------|-------|
+| `pos0` | **stalemate** — endless shuffle, no winner | > 100 000 |
+| `pos1` | **P0 wins** (first player) — P1 left stuck | 17 |
+| `pos2` | **stalemate** — endless shuffle, no winner | > 100 000 |
+| `pos3` | **P1 wins** (second player) — base capture | 20 |
+
+No first-player advantage overall (the strength matrix reports 50/50 across
+layouts); `pos0` and `pos2` are the "can't make progress" tendency against
+an identical opponent. Note that `initGame` hardcodes `startPosition = 1`,
+so the default game starts on the layout where an L4 mirror ends in a quick
+stalemate win for the first player.
+
 ## Comparison Table
 
 | Level | Depth | Lookahead | Board Control | Threat Detection | Speed |
@@ -249,10 +268,11 @@ depth.
 
 All four levels are implemented (`aiRandom`, `aiGreedy`, `aiMinimax1`,
 `aiMinimax4`, dispatched by `aiSelectMove`). `initGame` hardcodes the setup:
-`players[0]` Human, `players[1]` = `AI_Level::L1`; change that assignment to
-play against stronger levels. The AI is driven by the `Phase` state machine:
+`players[0]` Human, `players[1]` = `AI_Level::L4`; change that assignment to
+play against other levels. The AI is driven by the `Phase` state machine:
 after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
-waits `AI_DELAY_FRAMES` before calling `aiSelectMove` and `applyMove`.
+waits `AI_DELAY_FRAMES`, then replays the chosen move as button presses
+(see `doc/architecture.md`).
 
 Host-side regression tests live in `tests/` (see `tests/README.md`). Known
 limitation: L4's evaluation can shuffle against L3 and has not beaten it in
