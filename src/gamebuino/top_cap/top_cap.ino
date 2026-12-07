@@ -6,6 +6,7 @@ const uint8_t BOARD_Y = 0;
 const uint8_t CELL_SIZE = 8;
 
 enum class Phase : uint8_t {
+    Setup, // pre-game: choose levels and start layout
     HumanTurn,
     AiTurn,
     GameOver
@@ -41,9 +42,20 @@ uint8_t pSelY = 0;
 uint8_t dirSel = 0;
 
 uint8_t startPosition = 1;
-Phase phase = Phase::HumanTurn;
+Phase phase = Phase::Setup;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (overlay blink)
+
+// Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION) and the selected
+// choice per row. Defaults match the old hardcoded game (P0 human, P1 L4,
+// layout 1). P1 can only be an AI level; P0 may be Human.
+const char *const p0Choices[] = {"H", "1", "2", "3", "4"};
+const char *const p1Choices[] = {"1", "2", "3", "4"};
+const char *const posChoices[] = {"0", "1", "2", "3"};
+uint8_t setupRow = 0;
+uint8_t p0Sel = 0;
+uint8_t p1Sel = 3;
+uint8_t posSel = 1;
 
 // AI move animation: walk the cursor to the piece, then press B until the
 // direction is selected, then confirm with A.
@@ -65,7 +77,7 @@ uint8_t slideFrame = 0;
 void setup() {
     gb.begin();
     srand(gb.frameCount);
-    initGame(startPosition);
+    phase = Phase::Setup;
 }
 
 void loop() {
@@ -80,6 +92,9 @@ void loop() {
             }
         } else {
             switch (phase) {
+            case Phase::Setup:
+                handleSetup();
+                break;
             case Phase::HumanTurn:
                 handleHumanTurn();
                 break;
@@ -91,7 +106,10 @@ void loop() {
                 break;
             }
         }
-        drawBoard();
+        if (phase == Phase::Setup)
+            drawSetup();
+        else
+            drawBoard();
     }
 }
 
@@ -105,10 +123,9 @@ void initGame(uint8_t posIndex) {
     gameOverFrames = 0;
     slideActive = false;
 
+    // levels come from the setup screen (handleSetup)
     players[0].id = Piece::P0;
-    players[0].level = AI_Level::Human;
     players[1].id = Piece::P1;
-    players[1].level = AI_Level::L4; // hardcoded for P4
     aiDelay = 0;
     phase = isAi(gameState.curPlayer) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
@@ -409,9 +426,96 @@ void handleAiTurn() {
 void handleGameOver() {
     ++gameOverFrames;
     if (gb.buttons.pressed(BTN_C)) {
-        // start new game
+        // back to the setup screen for the next game
+        phase = Phase::Setup;
+        setupRow = 0;
+    }
+}
+
+void handleSetup() {
+    if (gb.buttons.pressed(BTN_UP)) {
+        setupRow = (setupRow + 2) % 3;
+    } else if (gb.buttons.pressed(BTN_DOWN)) {
+        setupRow = (setupRow + 1) % 3;
+    } else if (gb.buttons.pressed(BTN_LEFT)) {
+        adjustSetupSel(-1);
+    } else if (gb.buttons.pressed(BTN_RIGHT)) {
+        adjustSetupSel(1);
+    } else if (gb.buttons.pressed(BTN_A)) {
+        players[0].level =
+            p0Sel == 0 ? AI_Level::Human : static_cast<AI_Level>(p0Sel);
+        players[1].level = static_cast<AI_Level>(p1Sel + 1);
+        startPosition = posSel;
         initGame(startPosition);
     }
+}
+
+// Change the selection of the current setup row, wrapping around.
+void adjustSetupSel(int delta) {
+    uint8_t *sel;
+    uint8_t maxSel;
+    switch (setupRow) {
+    case 0:
+        sel = &p0Sel;
+        maxSel = sizeof(p0Choices) / sizeof(p0Choices[0]) - 1;
+        break;
+    case 1:
+        sel = &p1Sel;
+        maxSel = sizeof(p1Choices) / sizeof(p1Choices[0]) - 1;
+        break;
+    default:
+        sel = &posSel;
+        maxSel = sizeof(posChoices) / sizeof(posChoices[0]) - 1;
+        break;
+    }
+    int v = *sel + delta;
+    if (v < 0)
+        v = maxSel;
+    else if (v > (int)maxSel)
+        v = 0;
+    *sel = (uint8_t)v;
+}
+
+// Draw one setup row at y: a ">" cursor when active, and the choice list
+// with the current choice inverted.
+void drawSetupRow(uint8_t y, bool active, const char *label,
+                  const char *const *choices, uint8_t count, uint8_t sel) {
+    // the "> " / "  " prefix provides the indent; all rows start at x = 0
+    gb.display.cursorX = 0;
+    gb.display.cursorY = y;
+    gb.display.print(active ? "> " : "  ");
+    gb.display.print(label);
+    gb.display.print(": ");
+    for (uint8_t i = 0; i < count; ++i) {
+        if (i == sel) {
+            gb.display.fillRect(gb.display.cursorX - 1, y - 1,
+                                gb.display.fontWidth + 1,
+                                gb.display.fontHeight + 1);
+            gb.display.setColor(WHITE);
+            gb.display.print(choices[i]);
+            gb.display.setColor(BLACK);
+        } else {
+            gb.display.print(choices[i]);
+        }
+        if (i + 1 < count)
+            gb.display.print(" ");
+    }
+}
+
+void drawSetup() {
+    gb.display.setColor(BLACK);
+    gb.display.cursorX = (LCDWIDTH - 11 * gb.display.fontWidth) / 2;
+    gb.display.cursorY = 0;
+    gb.display.print("GAME SETUP");
+    drawSetupRow(9, setupRow == 0, "P0", p0Choices,
+                 sizeof(p0Choices) / sizeof(p0Choices[0]), p0Sel);
+    drawSetupRow(16, setupRow == 1, "P1", p1Choices,
+                 sizeof(p1Choices) / sizeof(p1Choices[0]), p1Sel);
+    drawSetupRow(23, setupRow == 2, "POSITION", posChoices,
+                 sizeof(posChoices) / sizeof(posChoices[0]), posSel);
+    gb.display.cursorX = (LCDWIDTH - 15 * gb.display.fontWidth) / 2;
+    gb.display.cursorY = 32;
+    gb.display.print("PRESS A TO PLAY");
 }
 
 void adjustDirSel() {

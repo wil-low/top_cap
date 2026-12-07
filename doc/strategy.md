@@ -251,8 +251,8 @@ start layout plays out identically every run. Measured with
 
 No first-player advantage overall (the strength matrix reports 50/50 across
 layouts); `pos0` and `pos2` are the "can't make progress" tendency against
-an identical opponent. Note that `initGame` hardcodes `startPosition = 1`,
-so the default game starts on the layout where an L4 mirror ends in a quick
+an identical opponent. Note that the setup screen defaults to layout 1, so
+the default game starts on the layout where an L4 mirror ends in a quick
 stalemate win for the first player.
 
 ## Comparison Table
@@ -267,9 +267,11 @@ stalemate win for the first player.
 ## Status & Usage
 
 All four levels are implemented (`aiRandom`, `aiGreedy`, `aiMinimax1`,
-`aiMinimax4`, dispatched by `aiSelectMove`). `initGame` hardcodes the setup:
-`players[0]` Human, `players[1]` = `AI_Level::L4`; change that assignment to
-play against other levels. The AI is driven by the `Phase` state machine:
+`aiMinimax4`, dispatched by `aiSelectMove`). The setup screen
+(`Phase::Setup`) picks the levels and layout — defaults `players[0]` Human,
+`players[1]` = `AI_Level::L4`, layout 1; PRESS A starts the game and BTN_C
+after game over returns to the screen. The AI is driven by the `Phase`
+state machine:
 after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
 waits `AI_DELAY_FRAMES`, then replays the chosen move as button presses
 (see `doc/architecture.md`).

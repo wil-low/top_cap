@@ -23,10 +23,10 @@ phase state machine → input handlers → rendering helpers.
 
 ## Entry Points
 
-- `setup()` — `gb.begin()`, seeds `rand()` with `gb.frameCount`, starts a
-  game via `initGame(startPosition)`.
+- `setup()` — `gb.begin()`, seeds `rand()` with `gb.frameCount`, shows the
+  setup screen (`Phase::Setup`).
 - `loop()` — on each `gb.update()` tick, dispatches to the handler for the
-  current `Phase`, then redraws the board.
+  current `Phase`, then draws the setup screen or the board.
 
 ## Data Model
 
@@ -39,7 +39,7 @@ All state is plain-POD structs, so state snapshots are simple assignments
 | `Piece` | `None`, `P0`, `P1`, `Bottle0`, `Bottle1` — board cell occupancy |
 | `Direction` | 8 compass directions; bit index *k* = `(1 << k)` bitmask |
 | `AI_Level` | `Human`, `L1`, `L2`, `L3`, `L4` |
-| `Phase` | `HumanTurn`, `AiTurn`, `GameOver` — state machine states |
+| `Phase` | `Setup`, `HumanTurn`, `AiTurn`, `GameOver` — state machine states |
 | `Cell` | `player` + per-piece move data: `distance` (exact step count = adjacent cap count) and `dir` (bitmask of directions this piece can legally move). `player` and `distance` pack 4 bits each; `Cell` is 2 bytes. |
 | `Move` | `{srcX, srcY, dstX, dstY}` — the atomic action the engine and AI exchange. Coordinates pack 4 bits each; `Move` is 2 bytes. |
 | `Player` | `id`, `level`, win/loss counters |
@@ -61,7 +61,12 @@ implement the setup variant from rules.md plus one alternate.
 `loop()` switches on the global `phase`:
 
 ```
-            initGame / advanceTurn
+  startup / BTN_C (after game over)
+            │
+            ▼
+        Setup ◄── choose P0/P1 levels + start layout
+            │ PRESS A → initGame()
+            ▼
   ┌──────────► HumanTurn ──BTN_A+valid──► advanceTurn()
   │                │                        │
   │                │ (no winner)   ┌────────┴────────┐
@@ -72,15 +77,14 @@ implement the setup variant from rules.md plus one alternate.
   │   │                              │
   ▼   ▼                              │
  GameOver ◄──── winner != None ──────┘
-   │
-   └── BTN_C → initGame()
 ```
 
 - `advanceTurn()` is the single transition function: `winner` set →
   `GameOver`; otherwise next `curPlayer` is an AI (`isAi()`) → `AiTurn`
   (arming `aiDelay = AI_DELAY_FRAMES` so the position is visible); else
   `HumanTurn`.
-- `initGame()` computes the starting phase the same way (P0 human, P1 AI).
+- `initGame()` computes the starting phase from the levels picked on the
+  setup screen; `handleGameOver()` returns to `Setup` on BTN_C.
 
 ## Move Engine
 

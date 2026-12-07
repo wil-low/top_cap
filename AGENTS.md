@@ -54,4 +54,5 @@ Never use `git add -A` — stage only the specific files you changed.
 
 - Game state is POD-only by design so AI search levels can snapshot with a
   plain struct assignment; keep new state POD-friendly.
-- AI levels are selected in `initGame` (P1 is currently hardcoded to `L4`).
+- The game starts on a setup screen (`Phase::Setup`): pick P0/P1 levels and
+  the start layout, PRESS A to play; BTN_C after game over returns to it.
