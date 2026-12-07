@@ -13,6 +13,10 @@ enum class Phase : uint8_t {
 
 const uint8_t AI_DELAY_FRAMES = 30;
 
+// The game runs at 20 FPS (50 ms per frame); the game-over overlay blinks
+// on a 1 s cadence so the final board position stays visible too.
+const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
+
 // 'bottle0', 8x8px
 const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
                                     0x42, 0x42, 0x42, 0xbd, 0x42};
@@ -30,6 +34,7 @@ uint8_t dirSel = 0;
 uint8_t startPosition = 1;
 Phase phase = Phase::HumanTurn;
 uint8_t aiDelay = 0;
+uint16_t gameOverFrames = 0; // frames since game over (overlay blink)
 
 void setup() {
     gb.begin();
@@ -62,6 +67,7 @@ void initGame(uint8_t posIndex) {
     gameState.curPlayer = Piece::P0;
     gameState.winner = Piece::None;
     validMoveCount = 0;
+    gameOverFrames = 0;
 
     players[0].id = Piece::P0;
     players[0].level = AI_Level::Human;
@@ -141,6 +147,9 @@ void drawPieceSelection(Piece player) {
         gb.display.print("P1");
     }
     if (gameState.winner != Piece::None) {
+        // blink the overlay: 1 s shown, 1 s hidden, revealing the board
+        if (((gameOverFrames - 1) / OVERLAY_PERIOD_FRAMES) % 2 != 0)
+            return;
         // blank the text rows and report who won and why
         uint8_t ty = (LCDHEIGHT - 2 * gb.display.fontHeight) / 2 - 1;
         gb.display.setColor(WHITE);
@@ -256,6 +265,7 @@ void handleAiTurn() {
 }
 
 void handleGameOver() {
+    ++gameOverFrames;
     if (gb.buttons.pressed(BTN_C)) {
         // start new game
         initGame(startPosition);
