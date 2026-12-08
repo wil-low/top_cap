@@ -46,7 +46,7 @@ The game itself has no turn limit.
   `Bottle1` => P1 won)
 - opponent left without legal moves: `winner` = the surviving player
 
-## Known results (200 games per line unless noted)
+## Known results (500 games per line unless noted)
 
 All four levels share one minimax engine, tuned by `aiConfig` (see
 `doc/strategy.md`); the ladder below is the resulting strength ramp.
@@ -55,28 +55,28 @@ pairing in both seats; the result column is the first player's win rate.
 
 | Match (P0 first) | P0 wins | Captures / stuck endings |
 |------------------|---------|--------------------------|
-| L1 vs random | 94% | 66/34 |
-| random vs L1 | 9.5% | 62/38 |
-| L1 vs L1 (mirror) | 56.5% | 65/35 |
-| L1 vs L2 | 23.5% | 72/28 |
-| L2 vs L1 | 73.5% | 69/31 |
-| L1 vs L3 | 11% | 85/15 |
-| L3 vs L1 | 86.5% | 82/18 |
-| L1 vs L4 | 3% | 86/14 |
-| L4 vs L1 | 97% | 81/19 |
-| L2 vs L3 | 23.5% | 84/16 |
-| L3 vs L2 | 79% | 84/16 |
-| L2 vs L4 | 7.5% | 79/21 |
-| L4 vs L2 | 89% | 73/27 |
+| L1 vs random | 91% | 65/35 |
+| random vs L1 | 10.5% | 61/39 |
+| L1 vs L1 (mirror) | 46.5% | 62/38 |
+| L1 vs L2 | 24.5% | 72/28 |
+| L2 vs L1 | 76% | 71/29 |
+| L1 vs L3 | 9% | 85/15 |
+| L3 vs L1 | 89% | 81/19 |
+| L1 vs L4 | 3% | 83/17 |
+| L4 vs L1 | 97% | 79/21 |
+| L2 vs L3 | 21% | 81/19 |
+| L3 vs L2 | 80% | 82/18 |
+| L2 vs L4 | 6% | 80/20 |
+| L4 vs L2 | 94% | 76/24 |
 | L3 vs L4 | 23% | 83/17 |
 | L4 vs L3 | 81% | 91/9 |
-| L3 vs L3 (mirror) | 54% (P0) | 86/14 |
-| L4 vs L4 (mirror) | 47% (P0) | 67/33 |
+| L3 vs L3 (mirror) | 54% | 86/14 |
+| L4 vs L4 (mirror) | 47% | 67/33 |
 
-Bottle capture is the dominant ending everywhere (~62–91% of finished
+Bottle capture is the dominant ending everywhere (~61–91% of finished
 games); stalemate wins cluster at the sloppy levels (L1-involved and
 L4-mirror lines). The seats matter little: swapping sides moves win rates
-by a few points at most (e.g. L2 beats L1 73.5% first / 76.5% second).
+by about a point (e.g. L2 beats L1 76% first / 75.5% second).
 
 ## Note: old L3 results were buggy
 
