@@ -5,3 +5,4 @@ tests/ai_anim
 tests/ai_capture
 tests/ai_legal
 tests/ai_params
+tests/pos_gen

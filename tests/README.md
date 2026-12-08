@@ -21,6 +21,11 @@ is compiled directly by these tests — the same code the sketch runs.
 - `ai_params.cpp` — verifies every `aiConfig` knob (depth, beam, noise,
   blunderPct) changes AI play, that the zero-noise/zero-blunder configs are
   deterministic, and that `aiSelectMove` dispatches through `aiConfigs`.
+- `pos_gen.cpp` — tool (not a regression test): enumerates 180°-symmetric
+  start layouts with more than 12 opening moves per side and no piece close
+  to the opponent's bottle (no quick wins); prints ready-to-paste `posN[]`
+  tables plus ASCII diagrams. Build manually (see the file header) and pipe
+  the output to a file — thousands of layouts qualify.
 - `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal`/`ai_params`
   against the sketch's `core.cpp`, run the three regression tests plus
   `ai_params`, then the matrix.
