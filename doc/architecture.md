@@ -65,7 +65,7 @@ rest are alternates.
   startup / BTN_C (from any board phase)
             │
             ▼
-        Setup ◄── choose P0/P1 levels + start layout
+        Setup ◄── choose P0/P1 levels, layout + speed
             │ PRESS A → initGame()
             ▼
   ┌──────────► HumanTurn ──BTN_A+valid──► advanceTurn()
@@ -82,12 +82,13 @@ rest are alternates.
 
 - `advanceTurn()` is the single transition function: `winner` set →
   `GameOver`; otherwise next `curPlayer` is an AI (`isAi()`) → `AiTurn`
-  (arming `aiDelay = AI_DELAY_FRAMES` so the position is visible); else
-  `HumanTurn`.
+  (arming `aiDelay = aiDelayMax`, the speed-scaled `AI_DELAY_FRAMES`, so the
+  position is visible); else `HumanTurn`.
 - `initGame()` computes the starting phase from the levels picked on the
   setup screen; `enterSetup()` (triggered by BTN_C anywhere on the board)
   returns to `Setup` and cancels any running move animations.
-- At game over, the winner's P0/P1 text blinks on a 1 s cadence; BTN_A
+- At game over, the winner's P0/P1 text blinks on a 1 s cadence (baseline;
+  the cadence is scaled by the SPEED setup row); BTN_A
   starts a new game with the current setup. In AI-vs-AI games
   (`players[0]` is not Human), the game also restarts automatically with the
   same setup after the winner text has blinked 5 times (~10 s); BTN_C still
@@ -112,7 +113,8 @@ rest are alternates.
   direction, then delegates to `applyMove`. Optional `outMove` returns the
   applied `Move` for the UI.
 
-A confirmed move is shown as a slide animation (0.5 s, ease-in/out) before
+A confirmed move is shown as a slide animation (0.5 s at baseline speed,
+ease-in/out; duration scaled by the SPEED setup row) before
 it is committed: `gameState` stays untouched while the piece slides, the
 post-move state is held aside and committed (with `advanceTurn()`) when the
 slide ends; input is ignored during the slide.
@@ -141,7 +143,12 @@ hanging on its turn in L3-vs-L4 games).
 `handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, then
 animates the move as human input: a script of button presses (cursor walk
 to the piece, `B` to pick the direction, `A` to confirm) is replayed every
-~100 ms through `pressButton()`, the same handler the human input uses.
+`aiKeyInterval` frames through `pressButton()`, the same handler the human
+input uses. All four timing knobs — AI pause, key interval, slide duration
+and the game-over blink cadence — scale with the SPEED setup row (1 =
+slowest, 4 = fastest) via `applySpeed()`; the baseline constants
+(`AI_DELAY_FRAMES`, `AI_KEY_INTERVAL_FRAMES`, `SLIDE_FRAMES`,
+`OVERLAY_PERIOD_FRAMES`) apply at SPEED 3.
 The `A` press applies the move and transitions via `advanceTurn()`.
 
 ## Rendering

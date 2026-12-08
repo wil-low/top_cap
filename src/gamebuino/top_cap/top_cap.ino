@@ -12,15 +12,15 @@ enum class Phase : uint8_t {
     GameOver
 };
 
-const uint8_t AI_DELAY_FRAMES = 30;
+const uint8_t AI_DELAY_FRAMES = 20;
 
 // The game runs at 20 FPS (50 ms per frame); the winner's P0/P1 text blinks
-// on a 1 s cadence at game over.
+// on a 1 s cadence at game over (baseline; scaled by the SPEED setup row).
 const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
 
 // AI-vs-AI games restart automatically after the winner text has blinked this
 // many times (one blink = 1 s shown + 1 s hidden), keeping the setup.
-const uint8_t AI_RESTART_BLINKS = 5;
+const uint8_t AI_RESTART_BLINKS = 3;
 
 // AI moves are animated by replaying the equivalent button presses, one
 // every AI_KEY_INTERVAL_FRAMES frames: the cursor walks to the piece, B
@@ -50,18 +50,40 @@ Phase phase = Phase::Setup;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 
-// Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION) and the selected
-// choice per row. Defaults: P0 human, P1 L4, layout 0. P1 can only be an
-// AI level; P0 may be Human. All choices are 1-char, packed in a string
-// (no per-choice pointer).
+// Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION, 3 = SPEED) and
+// the selected choice per row. Defaults: P0 human, P1 L4, layout 0,
+// speed 3 (baseline timings). P1 can only be an AI level; P0 may be
+// Human. All choices are 1-char, packed in a string (no per-choice
+// pointer).
 #define NUM_CHOICES(a) (sizeof(a) - 1)
 const char p0Choices[] = "H1234";
 const char p1Choices[] = "1234";
 const char posChoices[] = "0123456789";
+const char speedChoices[] = "1234";
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;
 uint8_t posSel = 0;
+uint8_t speedSel = 2;
+
+// Animation delays, scaled by the SPEED setup row (1 = slowest, 4 =
+// fastest): SPEED_MULT entries are the delay multiplier x4, so 8 = 2x,
+// 6 = 1.5x, 4 = baseline (the AI_*_FRAMES / SLIDE_FRAMES /
+// OVERLAY_PERIOD_FRAMES constants), 2 = half. applySpeed() refreshes the
+// frame counts below.
+const uint8_t SPEED_MULT[4] = {8, 6, 4, 2};
+uint8_t aiDelayMax;          // pause before the AI starts a turn
+uint8_t aiKeyInterval;       // frames between AI animation key presses
+uint8_t slideFrames;         // frames of the piece slide animation
+uint8_t overlayPeriodFrames; // game-over winner-text blink half-period
+
+void applySpeed() {
+    const uint8_t m = SPEED_MULT[speedSel];
+    aiDelayMax = (uint8_t)((AI_DELAY_FRAMES * m) / 8);
+    aiKeyInterval = (uint8_t)((AI_KEY_INTERVAL_FRAMES * m) / 8);
+    slideFrames = (uint8_t)((SLIDE_FRAMES * m) / 8);
+    overlayPeriodFrames = (uint8_t)((OVERLAY_PERIOD_FRAMES * m) / 8);
+}
 
 // AI move animation: walk the cursor to the piece, then press B until the
 // direction is selected, then confirm with A.
@@ -83,6 +105,7 @@ uint8_t slideFrame = 0;
 void setup() {
     gb.begin();
     srand(gb.frameCount);
+    applySpeed();
     phase = Phase::Setup;
 }
 
@@ -94,7 +117,7 @@ void loop() {
             enterSetup();
         if (slideActive) {
             // a confirmed move slides into place before it is committed
-            if (++slideFrame >= SLIDE_FRAMES) {
+            if (++slideFrame >= slideFrames) {
                 slideActive = false;
                 gameState = slideState;
                 advanceTurn();
@@ -138,7 +161,7 @@ void initGame(uint8_t posIndex) {
     aiDelay = 0;
     phase = isAi(gameState.curPlayer) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
-        aiDelay = AI_DELAY_FRAMES;
+        aiDelay = aiDelayMax;
 
     initBoard(gameState, posIndex);
     updateValidMoves(gameState);
@@ -150,7 +173,7 @@ void advanceTurn() {
         phase = Phase::GameOver;
     } else if (isAi(gameState.curPlayer)) {
         phase = Phase::AiTurn;
-        aiDelay = AI_DELAY_FRAMES;
+        aiDelay = aiDelayMax;
     } else {
         phase = Phase::HumanTurn;
     }
@@ -217,7 +240,7 @@ void drawBoard() {
     if (slideActive) {
         // slide src→dst with ease-in/out, fixed-point (Q8): smoothstep
         // t²(3−2t); intermediates stay within 16 bits since t < 256
-        uint16_t t = (uint16_t)(slideFrame + 1) * 256 / SLIDE_FRAMES;
+        uint16_t t = (uint16_t)(slideFrame + 1) * 256 / slideFrames;
         if (t > 255)
             t = 255;
         uint16_t e = (uint16_t)(((t * t) >> 8) * (768 - 2 * t) >> 8);
@@ -249,9 +272,8 @@ void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
 
 void drawPieceSelection(Piece player) {
     // whose turn is; at game over, blink the winner's text on a 1 s cadence
-    bool blinkWinnerOff =
-        gameState.winner != Piece::None &&
-        ((gameOverFrames - 1) / OVERLAY_PERIOD_FRAMES) % 2 != 0;
+    bool blinkWinnerOff = gameState.winner != Piece::None &&
+                          ((gameOverFrames - 1) / overlayPeriodFrames) % 2 != 0;
     uint8_t winner =
         (gameState.winner == Piece::Bottle1 || gameState.winner == Piece::P1)
             ? 1
@@ -413,7 +435,7 @@ void startAiMoveAnim(const Move &m) {
     aiAnimDir = moveDir(gameState, m);
     aiAnimIdx = 0;
     aiAnimBPresses = 0;
-    aiAnimTimer = AI_KEY_INTERVAL_FRAMES;
+    aiAnimTimer = aiKeyInterval;
     aiAnimActive = true;
 }
 
@@ -424,7 +446,7 @@ void handleAiTurn() {
     if (aiAnimActive) {
         if (--aiAnimTimer > 0)
             return;
-        aiAnimTimer = AI_KEY_INTERVAL_FRAMES;
+        aiAnimTimer = aiKeyInterval;
         if (aiAnimIdx < aiAnimCount) {
             pressButton(aiAnimKeys[aiAnimIdx++]); // cursor walk
             return;
@@ -463,7 +485,7 @@ void handleGameOver() {
     ++gameOverFrames;
     // when P0 is an AI, restart with the same setup after the blinks
     if (players[0].level != AI_Level::Human &&
-        gameOverFrames >= AI_RESTART_BLINKS * 2 * OVERLAY_PERIOD_FRAMES) {
+        gameOverFrames >= AI_RESTART_BLINKS * 2 * overlayPeriodFrames) {
         initGame(startPosition);
     }
 }
@@ -472,16 +494,15 @@ void handleGameOver() {
 // move animations.
 void enterSetup() {
     phase = Phase::Setup;
-    setupRow = 0;
     slideActive = false;
     aiAnimActive = false;
 }
 
 void handleSetup() {
     if (gb.buttons.pressed(BTN_UP)) {
-        setupRow = (setupRow + 2) % 3;
+        setupRow = (setupRow + 3) % 4;
     } else if (gb.buttons.pressed(BTN_DOWN)) {
-        setupRow = (setupRow + 1) % 3;
+        setupRow = (setupRow + 1) % 4;
     } else if (gb.buttons.pressed(BTN_LEFT)) {
         adjustSetupSel(-1);
     } else if (gb.buttons.pressed(BTN_RIGHT)) {
@@ -491,6 +512,7 @@ void handleSetup() {
             p0Sel == 0 ? AI_Level::Human : static_cast<AI_Level>(p0Sel);
         players[1].level = static_cast<AI_Level>(p1Sel + 1);
         startPosition = posSel;
+        applySpeed();
         initGame(startPosition);
     }
 }
@@ -508,9 +530,13 @@ void adjustSetupSel(int delta) {
         sel = &p1Sel;
         maxSel = NUM_CHOICES(p1Choices) - 1;
         break;
-    default:
+    case 2:
         sel = &posSel;
         maxSel = NUM_CHOICES(posChoices) - 1;
+        break;
+    default:
+        sel = &speedSel;
+        maxSel = NUM_CHOICES(speedChoices) - 1;
         break;
     }
     int v = *sel + delta;
@@ -562,20 +588,22 @@ void drawSetup() {
     gb.display.cursorX = (LCDWIDTH - 11 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 1;
     gb.display.print(F("GAME SETUP"));
-    drawSetupRow(10, setupRow == 0, F("PLAYER 0"), p0Choices,
+    drawSetupRow(9, setupRow == 0, F("PLAYER 0"), p0Choices,
                  NUM_CHOICES(p0Choices), p0Sel);
-    drawSetupRow(19, setupRow == 1, F("PLAYER 1"), p1Choices,
+    drawSetupRow(17, setupRow == 1, F("PLAYER 1"), p1Choices,
                  NUM_CHOICES(p1Choices), p1Sel);
     // POSITION row: only the current layout — its number and preview
     gb.display.cursorX = 0;
-    gb.display.cursorY = 28;
+    gb.display.cursorY = 25;
     gb.display.print(setupRow == 2 ? F(" \20") : F("  "));
     gb.display.print(F("POSITION: "));
     gb.display.print((char)('0' + posSel));
-    drawPositionPreview(gb.display.cursorX + 2, 27, posSel);
-    gb.display.cursorX = (LCDWIDTH - 15 * gb.display.fontWidth) / 2;
-    gb.display.cursorY = 39;
-    gb.display.print(F("PRESS \25 TO PLAY"));
+    drawPositionPreview(gb.display.cursorX + 2, 24, posSel);
+    drawSetupRow(33, setupRow == 3, F("SPEED   "), speedChoices,
+                 NUM_CHOICES(speedChoices), speedSel);
+    gb.display.cursorX = (LCDWIDTH - 7 * gb.display.fontWidth) / 2;
+    gb.display.cursorY = 41;
+    gb.display.print(F("\25 PLAY"));
 }
 
 void adjustDirSel() {
