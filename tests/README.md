@@ -51,11 +51,11 @@ All four levels share one minimax engine, tuned by `aiConfig` (see
 
 | Matchup | Result |
 |---------|--------|
-| L1 vs random (`Human` slot = `aiRandom`) | ~81–83% (both sides) |
-| L1 vs L1 | ~54/46 |
-| L2 vs L1 | ~78% |
-| L3 vs L1 | ~97% |
-| L4 vs L1 | ~100% |
+| L1 vs random (`Human` slot = `aiRandom`) | ~94% (both sides) |
+| L1 vs L1 | ~56/44 |
+| L2 vs L1 | ~77% |
+| L3 vs L1 | ~89% |
+| L4 vs L1 | ~97% |
 | L3 vs L2 | ~77% |
 | L4 vs L2 | ~92% |
 | L4 vs L3 | ~77–81% (L4 as P1 and as P0) |

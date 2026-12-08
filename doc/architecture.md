@@ -125,7 +125,7 @@ parameters and algorithms:
 - Every level runs the same engine: `aiSearch` (root search with a
   blunder check) → `aiMinimax` with alpha-beta pruning and move sorting.
   A level's `aiConfig` sets depth, beam width, leaf-eval noise and blunder
-  chance (L1: depth 1, sloppy … L4: depth 4, occasional slips).
+  chance (L1: depth 2, sloppy … L4: depth 4, occasional slips).
 - Because `applyMove` overwrites the global `validMoves`, each search level
   keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is the root;
   deeper minimax levels use levels 1..3).

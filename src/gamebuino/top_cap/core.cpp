@@ -51,7 +51,7 @@ bool isAi(Piece player) {
 // amplitude in 1/16-point units, blunderPct = percent chance of a uniformly
 // random legal move.
 const aiConfig aiConfigs[4] = {
-    {1, 0, 20, 50}, // L1: own move only, big noise, frequent blunders
+    {2, 0, 20, 50}, // L1: 2-ply lookahead, big noise, frequent blunders
     {2, 0, 10, 25}, // L2: sees the opponent's best reply, occasional blunder
     {3, 6, 4, 10},  // L3: 3-ply search, narrow beam, rare blunder
     {4, 6, 4, 5},   // L4: full strength, occasional slips

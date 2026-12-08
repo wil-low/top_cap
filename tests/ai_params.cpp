@@ -58,7 +58,7 @@ static void playRandom(const GameState &src, GameState &dst, int plies) {
 int main() {
     // --- 1. the config table itself -------------------------------------
     const aiConfig expected[4] = {
-        {1, 0, 20, 50}, // L1
+        {2, 0, 20, 50}, // L1
         {2, 0, 10, 25}, // L2
         {3, 6, 4, 10},  // L3
         {4, 6, 4, 5},   // L4

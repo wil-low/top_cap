@@ -50,7 +50,7 @@ one entry of the `aiConfigs` table (`core.h`/`core.cpp`):
 
 | Level | depth | beam | noise (±1/16 pt) | blunder ε | character |
 |-------|-------|------|------------------|-----------|-----------|
-| L1 | 1 | all | ±20 | 50% | sees only its own move, sloppy |
+| L1 | 2 | all | ±20 | 50% | 2-ply lookahead, sloppy |
 | L2 | 2 | all | ±10 | 25% | sees the opponent's best reply |
 | L3 | 3 | 6 | ±4 | 10% | 3-ply tactician, rare blunders |
 | L4 | 4 | 6 | ±4 | 5% | full strength, occasional slips |
@@ -196,7 +196,7 @@ first-player advantage. The setup screen defaults to layout 0.
 
 | Level | depth | beam | noise | blunder ε | Lookahead | Speed |
 |-------|-------|------|-------|-----------|-----------|-------|
-| L1 | 1 | all | ±20 | 50% | own move only | Instant |
+| L1 | 2 | all | ±20 | 50% | 2-ply lookahead | Instant |
 | L2 | 2 | all | ±10 | 25% | opponent reply | Instant |
 | L3 | 3 | 6 | ±4 | 10% | 2-move combos | Fast |
 | L4 | 4 | 6 | ±4 | 5% | full turn-pairs | Slow |
