@@ -7,6 +7,9 @@ uint8_t validMoveCount;
 
 Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
+// Root move scores for aiSearch's debut top-pick selection.
+static int16_t aiRootScores[4 * 8];
+
 const uint8_t pos0[] = {/* P0: */ 0, 2, 1, 3, 2, 4, 3, 5,
                         /* P1: */ 2, 0, 3, 1, 4, 2, 5, 3};
 const uint8_t pos1[] = {/* P0: */ 0, 4, 1, 4, 2, 4, 3, 4,
@@ -36,9 +39,10 @@ const uint8_t *getStartPosition(uint8_t posIndex) {
 }
 
 // Reset the board and place bottles + pieces for the given start layout.
-// Leaves curPlayer/winner untouched; callers clear them and then run
-// updateValidMoves.
+// Leaves curPlayer/winner untouched; resets moveCount. Callers clear
+// curPlayer/winner and then run updateValidMoves.
 void initBoard(GameState &gs, uint8_t posIndex) {
+    gs.moveCount = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i)
         for (uint8_t j = 0; j < BOARD_SIZE; ++j)
             gs.board[i][j].player = Piece::None;
@@ -67,12 +71,13 @@ bool isAi(Piece player) {
 // Per-level tuning (see doc/strategy.md): depth = plies searched, beam =
 // candidates per minimizing node (0 = all), noise = leaf-eval jitter
 // amplitude in 1/16-point units, blunderPct = percent chance of a uniformly
-// random legal move.
+// random legal move, debutPick = best-scoring moves to choose a player's
+// first move from (1 = always the best).
 const aiConfig aiConfigs[4] = {
-    {2, 0, 20, 50}, // L1: 2-ply lookahead, big noise, frequent blunders
-    {2, 0, 10, 25}, // L2: sees the opponent's best reply, occasional blunder
-    {3, 6, 4, 10},  // L3: 3-ply search, narrow beam, rare blunder
-    {4, 6, 4, 5},   // L4: full strength, occasional slips
+    {2, 0, 20, 50, 1}, // L1: 2-ply lookahead, big noise, frequent blunders
+    {2, 0, 10, 25, 4}, // L2: sees the opponent's best reply, occasional blunder
+    {3, 6, 4, 10, 4},  // L3: 3-ply search, narrow beam, rare blunder
+    {4, 6, 4, 5, 4},   // L4: full strength, occasional slips
 };
 
 Move aiSelectMove(const GameState &gs) {
@@ -116,6 +121,10 @@ Move aiRandom(const GameState &gs) {
 // random legal move; otherwise score every legal move (immediate wins get a
 // winScore) and keep the best. Noise is applied inside aiMinimax at the
 // leaves, not to win scores.
+// On a player's first move of the game (debut), cfg.debutPick best-scoring
+// moves are tied for the choice and one is picked uniformly at random, so
+// strong levels don't open every game the same way; root alpha-beta
+// pruning is skipped there because all scores must be exact.
 Move aiSearch(const GameState &gs, const aiConfig &cfg) {
     if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct)
         return validMoves[rand() % validMoveCount];
@@ -124,6 +133,10 @@ Move aiSearch(const GameState &gs, const aiConfig &cfg) {
     const uint8_t count = validMoveCount;
     for (uint8_t i = 0; i < count; ++i)
         moves[i] = validMoves[i];
+    // each side's first move: P0 moves on even ply numbers, P1 on odd
+    const bool debut = cfg.debutPick > 1 &&
+                       gs.moveCount == (gs.curPlayer == Piece::P0 ? 0 : 1);
+    int16_t *scores = aiRootScores;
     Move bestMove = moves[0];
     int16_t bestScore = -AI_INF;
     int16_t alpha = -AI_INF;
@@ -138,14 +151,35 @@ Move aiSearch(const GameState &gs, const aiConfig &cfg) {
                                  cloned.winner == Piece::Bottle1,
                              1, true);
         else
-            score = aiMinimax(cloned, cfg.depth - 1, false, alpha, beta,
-                              rootColor, cfg.depth, cfg);
+            score =
+                aiMinimax(cloned, cfg.depth - 1, false, debut ? -AI_INF : alpha,
+                          beta, rootColor, cfg.depth, cfg);
+        if (debut)
+            scores[i] = score;
         if (score > bestScore) {
             bestScore = score;
             bestMove = moves[i];
-            if (bestScore > alpha)
+            if (!debut && bestScore > alpha)
                 alpha = bestScore;
         }
+    }
+    if (debut) {
+        // partial sort: the cfg.debutPick highest scores first (ties in
+        // arbitrary order), then pick one uniformly at random
+        uint8_t pick = cfg.debutPick;
+        if (pick > count)
+            pick = count;
+        for (uint8_t a = 0; a < pick; ++a)
+            for (uint8_t b = a + 1; b < count; ++b)
+                if (scores[b] > scores[a]) {
+                    int16_t ts = scores[a];
+                    scores[a] = scores[b];
+                    scores[b] = ts;
+                    Move tm = moves[a];
+                    moves[a] = moves[b];
+                    moves[b] = tm;
+                }
+        return moves[rand() % pick];
     }
     return bestMove;
 }
@@ -268,6 +302,7 @@ bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
 
 void applyMove(const GameState &gs, const Move &m, GameState &newState) {
     newState = gs;
+    newState.moveCount = gs.moveCount + 1;
     const Cell &piece = newState.board[m.srcX][m.srcY];
     auto dstPlayer = newState.board[m.dstX][m.dstY].player;
     if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1) {

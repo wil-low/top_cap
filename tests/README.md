@@ -21,6 +21,10 @@ is compiled directly by these tests — the same code the sketch runs.
 - `ai_params.cpp` — verifies every `aiConfig` knob (depth, beam, noise,
   blunderPct) changes AI play, that the zero-noise/zero-blunder configs are
   deterministic, and that `aiSelectMove` dispatches through `aiConfigs`.
+- `ai_debut.cpp` — diagnostic tool (not a regression test): per start
+  layout, measures how repetitive each AI level's first move of the game
+  is (distinct openers, share of the top one). Used to validate the
+  `debutPick` knob; build manually (see the file header).
 - `pos_gen.cpp` — tool (not a regression test): enumerates 180°-symmetric
   start layouts with more than 12 opening moves per side and no piece close
   to the opponent's bottle (no quick wins); prints ready-to-paste `posN[]`

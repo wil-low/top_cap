@@ -43,7 +43,7 @@ All state is plain-POD structs, so state snapshots are simple assignments
 | `Cell` | `player` + per-piece move data: `distance` (exact step count = adjacent cap count) and `dir` (bitmask of directions this piece can legally move). `player` and `distance` pack 4 bits each; `Cell` is 2 bytes. |
 | `Move` | `{srcX, srcY, dstX, dstY}` — the atomic action the engine and AI exchange. Coordinates pack 4 bits each; `Move` is 2 bytes. |
 | `Player` | `id`, `level`, win/loss counters |
-| `GameState` | `board[6][6]`, `curPlayer`, `winner` — 74 bytes, kept lean so AI search clones stay cheap |
+| `GameState` | `board[6][6]`, `curPlayer`, `winner`, `moveCount` — 75 bytes, kept lean so AI search clones stay cheap |
 
 `players[2]`, `validMoves[4*8]` / `validMoveCount` (for `curPlayer`) and the
 L4 search's per-level move-list snapshots (`aiMoveLists`) are globals in
@@ -133,9 +133,11 @@ parameters and algorithms:
   keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is the root;
   deeper minimax levels use levels 1..3).
 
-RAM budget: globals use ~1.3 KB of the ATmega328's 2 KB. The worst-case L4
-stack chain (`handleAiTurn` → `aiSearch` → 3×`aiMinimax` → `aiEvaluate`)
-uses ~560 B, leaving only ~170 B of headroom — keep UI strings in PROGMEM
+RAM budget: globals use ~1.5 KB of the ATmega328's 2 KB (the debut
+root-score buffer `aiRootScores` is a static global for exactly this
+reason — no stack pressure). The worst-case L4 stack chain
+(`handleAiTurn` → `aiSearch` → 3×`aiMinimax` → `aiEvaluate`) uses ~560 B,
+leaving only ~100 B of headroom — keep UI strings in PROGMEM
 (`F(...)`; moving them there freed ~100 B). A depth-4 search that overflows
 the stack corrupts game state and freezes the AI turn (observed as L4
 hanging on its turn in L3-vs-L4 games).

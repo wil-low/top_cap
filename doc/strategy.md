@@ -48,12 +48,12 @@ All four levels run the same minimax engine (`aiSearch` → `aiMinimax` with
 alpha-beta pruning, move sorting and `winScore` ranking). A level is just
 one entry of the `aiConfigs` table (`core.h`/`core.cpp`):
 
-| Level | depth | beam | noise (±1/16 pt) | blunder ε | character |
-|-------|-------|------|------------------|-----------|-----------|
-| L1 | 2 | all | ±20 | 50% | 2-ply lookahead, sloppy |
-| L2 | 2 | all | ±10 | 25% | sees the opponent's best reply |
-| L3 | 3 | 6 | ±4 | 10% | 3-ply tactician, rare blunders |
-| L4 | 4 | 6 | ±4 | 5% | full strength, occasional slips |
+| Level | depth | beam | noise (±1/16 pt) | blunder ε | debut picks | character |
+|-------|-------|------|------------------|-----------|-------------|-----------|
+| L1 | 2 | all | ±20 | 50% | 1 | 2-ply lookahead, sloppy |
+| L2 | 2 | all | ±10 | 25% | 4 | sees the opponent's best reply |
+| L3 | 3 | 6 | ±4 | 10% | 4 | 3-ply tactician, rare blunders |
+| L4 | 4 | 6 | ±4 | 5% | 4 | full strength, occasional slips |
 
 - **depth** — plies searched (the root move counts as one). Odd depths end
   the search with the opponent to move, so the static eval is optimistic
@@ -69,6 +69,13 @@ one entry of the `aiConfigs` table (`core.h`/`core.cpp`):
   forced wins stay sharp at every level.
 - **blunderPct** — percent chance to play a uniformly random legal move
   instead of the searched choice (root only).
+- **debutPick** — on a player's first move of the game (`GameState.moveCount`
+  is 0 for P0's debut, 1 for P1's), the `debutPick` best-scoring root moves
+  are tied for the choice and one is picked uniformly at random instead of
+  the single best; `1` = always the best. Strong levels (L3/L4) open
+  repetitively otherwise — their best-scoring openers differ by small
+  systematic margins the leaf noise rarely overturns. Root alpha-beta
+  pruning is skipped on debuts so every score is exact.
 
 `rand()` is seeded with `gb.frameCount` in `setup()`. `tests/ai_params.cpp`
 verifies that every knob changes play and that `aiSelectMove` dispatches
@@ -90,6 +97,7 @@ depth 4. The current player is read from `board.curPlayer` (no heuristic).
 aiSearch(gs, cfg):
     if rand()%100 < cfg.blunderPct:
         return a uniformly random valid move   // blunder
+    debut = cfg.debutPick > 1 and gs.moveCount == (curPlayer == P0 ? 0 : 1)
     bestMove = validMoves[0]
     bestScore = -INF
     alpha = -INF, beta = INF
@@ -98,11 +106,15 @@ aiSearch(gs, cfg):
         cloned = gs
         applyMove(gs, move, cloned)
         score = minimax(cloned, depth=cfg.depth-1, isMax=False,
-                        alpha, beta, rootColor, cfg)
+                        debut ? -INF : alpha, beta, rootColor, cfg)
+        if debut: scores[move] = score          // exact scores, no pruning
         if score > bestScore:
             bestScore = score
             bestMove = move
-            alpha = max(alpha, score)
+            if not debut: alpha = max(alpha, score)
+    if debut:
+        partial-sort moves by scores descending
+        return one of the top cfg.debutPick moves, uniformly at random
     return bestMove
 
 minimax(board, depth, isMaximizing, alpha, beta, rootColor, cfg):

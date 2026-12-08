@@ -58,7 +58,7 @@ inline int16_t winScore(bool capture, uint8_t ply, bool rootWins) {
 }
 // Maximum search depth across all levels (L4 searches 4 plies). aiMoveLists
 // is sized for this. Fits in 2 KB SRAM only because GameState is a lean
-// 74-byte clone (players/validMoves live outside it) and Move packs to 2
+// 75-byte clone (players/validMoves live outside it) and Move packs to 2
 // bytes.
 const uint8_t AI_MAX_DEPTH = 4;
 
@@ -67,17 +67,20 @@ const uint8_t AI_MAX_DEPTH = 4;
 // moves considered at minimizing nodes (0 = all); `noise` is the amplitude
 // of random jitter added to leaf evaluations in 1/16-point units (0 = none);
 // `blunderPct` is the percent chance of playing a uniformly random legal
-// move instead of the searched choice.
+// move instead of the searched choice; `debutPick` is the number of
+// best-scoring moves a player's first move is chosen from (1 = always the
+// best), used to keep strong-level openers varied.
 struct aiConfig {
     uint8_t depth;
     uint8_t beam;
     int16_t noise;
     uint8_t blunderPct;
+    uint8_t debutPick;
 };
 extern const aiConfig aiConfigs[4]; // indexed by AI_Level - 1 (L1..L4)
 
 // player and distance pack 4 bits each (Piece <= 4, adjacent-cap count
-// <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 74 B.
+// <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 75 B.
 struct Cell {
     uint8_t player : 4;
     uint8_t distance : 4;
@@ -108,6 +111,7 @@ struct GameState {
     Cell board[BOARD_SIZE][BOARD_SIZE];
     Piece curPlayer;
     Piece winner;
+    uint8_t moveCount; // plies applied since initBoard
 };
 
 // Player slots and the precomputed move list for curPlayer live outside
