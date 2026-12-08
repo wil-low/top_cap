@@ -7,7 +7,9 @@ is compiled directly by these tests — the same code the sketch runs.
 ## Files
 
 - `ai_matrix.cpp` — plays `AI_Level` (ai side) vs `AI_Level` (opponent) for
-  N games across the four start layouts; reports wins/losses/stalemates.
+  N games across the four start layouts; reports wins/losses/stalemates plus
+  how the finished games ended (`captures` = bottle capture, `stuck` = rival
+  left without legal moves).
 - `ai_anim.cpp` — regression test for the sketch's move animations: mirrors
   the input handling, button-press animation and piece slide state machine
   from `top_cap.ino` against `core.cpp` and plays full games with bot moves
@@ -48,19 +50,33 @@ The game itself has no turn limit.
 
 All four levels share one minimax engine, tuned by `aiConfig` (see
 `doc/strategy.md`); the ladder below is the resulting strength ramp.
+Rows read "A vs B" with A as P0 (first player) — `run.sh` plays every
+pairing in both seats; the result column is the first player's win rate.
 
-| Matchup | Result |
-|---------|--------|
-| L1 vs random (`Human` slot = `aiRandom`) | ~94% (both sides) |
-| L1 vs L1 | ~56/44 |
-| L2 vs L1 | ~77% |
-| L3 vs L1 | ~89% |
-| L4 vs L1 | ~97% |
-| L3 vs L2 | ~77% |
-| L4 vs L2 | ~92% |
-| L4 vs L3 | ~77–81% (L4 as P1 and as P0) |
-| L3 mirror | ~50/50 |
-| L4 mirror | ~53/47 (varies — L4 has noise/blunder) |
+| Match (P0 first) | P0 wins | Captures / stuck endings |
+|------------------|---------|--------------------------|
+| L1 vs random | 94% | 66/34 |
+| random vs L1 | 9.5% | 62/38 |
+| L1 vs L1 (mirror) | 56.5% | 65/35 |
+| L1 vs L2 | 23.5% | 72/28 |
+| L2 vs L1 | 73.5% | 69/31 |
+| L1 vs L3 | 11% | 85/15 |
+| L3 vs L1 | 86.5% | 82/18 |
+| L1 vs L4 | 3% | 86/14 |
+| L4 vs L1 | 97% | 81/19 |
+| L2 vs L3 | 23.5% | 84/16 |
+| L3 vs L2 | 79% | 84/16 |
+| L2 vs L4 | 7.5% | 79/21 |
+| L4 vs L2 | 89% | 73/27 |
+| L3 vs L4 | 23% | 83/17 |
+| L4 vs L3 | 81% | 91/9 |
+| L3 vs L3 (mirror) | 54% (P0) | 86/14 |
+| L4 vs L4 (mirror) | 47% (P0) | 67/33 |
+
+Bottle capture is the dominant ending everywhere (~62–91% of finished
+games); stalemate wins cluster at the sloppy levels (L1-involved and
+L4-mirror lines). The seats matter little: swapping sides moves win rates
+by a few points at most (e.g. L2 beats L1 73.5% first / 76.5% second).
 
 ## Note: old L3 results were buggy
 

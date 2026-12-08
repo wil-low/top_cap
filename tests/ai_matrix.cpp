@@ -1,5 +1,6 @@
 // AI strength matrix: play AI_Level (as P1) against AI_Level (as P0) for N
-// games over the four start layouts and report win/loss/unfinished.
+// games over the four start layouts and report win/loss/unfinished, plus
+// how the finished games ended (bottle capture vs. rival left stuck).
 //
 // Win attribution follows applyMove(), which implements both win
 // conditions:
@@ -75,19 +76,27 @@ int main(int argc, char **argv) {
     bool swap = argc > 5 && atoi(argv[5]) == 1; // ai side plays first (P0)
 
     GameState gs;
-    int aiWins = 0, oppWins = 0, draws = 0;
+    int aiWins = 0, oppWins = 0, draws = 0, captures = 0, stuck = 0;
     for (int g = 0; g < n; ++g) {
         int r = playGame(gs, ai, opp, g, turnLimit, swap);
+        if (r == -1) {
+            ++draws;
+            continue;
+        }
+        // playGame leaves the final state in gs: classify the win type
+        // from its winner (playGame's attribution already used it).
+        if (gs.winner == Piece::Bottle0 || gs.winner == Piece::Bottle1)
+            ++captures;
+        else
+            ++stuck;
         if (r == 1)
             ++aiWins;
-        else if (r == 0)
-            ++oppWins;
         else
-            ++draws;
+            ++oppWins;
     }
     printf("ai=%d opp=%d games=%d%s (limit %d): aiWins=%d oppWins=%d "
-           "stalemates=%d\n",
+           "captures=%d stuck=%d stalemates=%d\n",
            (int)ai, (int)opp, n, swap ? " (ai as P0)" : "", turnLimit, aiWins,
-           oppWins, draws);
+           oppWins, captures, stuck, draws);
     return 0;
 }
