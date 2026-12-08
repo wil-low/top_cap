@@ -123,6 +123,8 @@ extern Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 // Board setup and move engine.
 void initBoard(GameState &gs, uint8_t posIndex);
+// Piece coordinates (x, y pairs, P0 first then P1) of a start layout.
+const uint8_t *getStartPosition(uint8_t posIndex);
 bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
             uint8_t &outX, uint8_t &outY);
 bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player);

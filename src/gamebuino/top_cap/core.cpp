@@ -17,6 +17,11 @@ const uint8_t pos3[] = {/* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
                         /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
 const uint8_t *startPos[] = {pos0, pos1, pos2, pos3};
 
+// Piece coordinates (x, y pairs, P0 first then P1) of a start layout.
+const uint8_t *getStartPosition(uint8_t posIndex) {
+    return startPos[posIndex];
+}
+
 // Reset the board and place bottles + pieces for the given start layout.
 // Leaves curPlayer/winner untouched; callers clear them and then run
 // updateValidMoves.

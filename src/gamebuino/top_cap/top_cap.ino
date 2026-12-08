@@ -547,6 +547,16 @@ void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
     }
 }
 
+// Draw the start-layout preview at (x, y): the 6x6 board with a 1 px
+// border (8x8 total), pieces as single black pixels, no bottles.
+void drawPositionPreview(uint8_t x, uint8_t y, uint8_t posIndex) {
+    gb.display.setColor(BLACK);
+    gb.display.drawRect(x, y, BOARD_SIZE + 2, BOARD_SIZE + 2);
+    const uint8_t *p = getStartPosition(posIndex);
+    for (uint8_t i = 0; i < 8; ++i)
+        gb.display.drawPixel(x + 1 + p[2 * i], y + 1 + p[2 * i + 1]);
+}
+
 void drawSetup() {
     gb.display.setColor(BLACK);
     gb.display.cursorX = (LCDWIDTH - 11 * gb.display.fontWidth) / 2;
@@ -556,8 +566,13 @@ void drawSetup() {
                  NUM_CHOICES(p0Choices), p0Sel);
     drawSetupRow(19, setupRow == 1, F("PLAYER 1"), p1Choices,
                  NUM_CHOICES(p1Choices), p1Sel);
-    drawSetupRow(28, setupRow == 2, F("POSITION"), posChoices,
-                 NUM_CHOICES(posChoices), posSel);
+    // POSITION row: only the current layout — its number and preview
+    gb.display.cursorX = 0;
+    gb.display.cursorY = 28;
+    gb.display.print(setupRow == 2 ? F(" \20") : F("  "));
+    gb.display.print(F("POSITION: "));
+    gb.display.print((char)('0' + posSel));
+    drawPositionPreview(gb.display.cursorX + 2, 27, posSel);
     gb.display.cursorX = (LCDWIDTH - 15 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 39;
     gb.display.print(F("PRESS \25 TO PLAY"));
