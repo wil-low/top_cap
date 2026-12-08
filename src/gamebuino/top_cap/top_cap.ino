@@ -64,7 +64,7 @@ uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;
 uint8_t posSel = 0;
-uint8_t speedSel = 2;
+uint8_t speedSel = 0;
 
 // Animation delays, scaled by the SPEED setup row (1 = slowest, 4 =
 // fastest): SPEED_MULT entries are the delay multiplier x4, so 8 = 2x,
@@ -120,6 +120,10 @@ void loop() {
             if (++slideFrame >= slideFrames) {
                 slideActive = false;
                 gameState = slideState;
+                // the cursor lands on the moved piece's destination cell
+                pSelX = slideMove.dstX;
+                pSelY = slideMove.dstY;
+                adjustDirSel();
                 advanceTurn();
             }
         } else {
@@ -301,6 +305,10 @@ void drawPieceSelection(Piece player) {
     drawLevelBadge(6, 34, players[0].level);
     drawLevelBadge(74, 1, players[1].level);
     if (gameState.winner != Piece::None)
+        return;
+
+    // no selection markers while the piece is moving
+    if (slideActive)
         return;
 
     const Cell &piece = gameState.board[pSelX][pSelY];
