@@ -233,16 +233,14 @@ void drawBoard() {
     drawPieceSelection(gameState.curPlayer);
 }
 
-// 3x2 AI level badge rows (bit 0..2 = left..right pixel); the black pixel
-// count equals the level number (L1 = 1 pixel ... L4 = 4 pixels).
-// Indexed [row][level-1]; Human gets no badge.
-static const uint8_t LEVEL_BADGE[2][4] = {{0, 0, 2, 2}, {2, 5, 5, 7}};
+// 3x2 level badge rows (bit 0..2 = left..right pixel), indexed [row][level]
+// with level 0 = Human (X.X over both rows). AI badges have a black pixel
+// count equal to the level number (L1 = 1 pixel ... L4 = 4 pixels).
+static const uint8_t LEVEL_BADGE[2][5] = {{5, 0, 0, 2, 2}, {5, 2, 5, 5, 7}};
 
-// Draw a 3x2 AI level badge with its top-left corner at (x, y).
+// Draw a 3x2 level badge at (x, y).
 void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
-    if (level == AI_Level::Human)
-        return;
-    const uint8_t col = static_cast<uint8_t>(level) - 1;
+    const uint8_t col = static_cast<uint8_t>(level);
     for (uint8_t row = 0; row < 2; ++row)
         for (uint8_t bit = 0; bit < 3; ++bit)
             if (LEVEL_BADGE[row][col] & (1 << bit))
