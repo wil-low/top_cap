@@ -57,7 +57,7 @@ uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 #define NUM_CHOICES(a) (sizeof(a) - 1)
 const char p0Choices[] = "H1234";
 const char p1Choices[] = "1234";
-const char posChoices[] = "0123";
+const char posChoices[] = "0123456789";
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;

@@ -15,7 +15,20 @@ const uint8_t pos2[] = {/* P0: */ 0, 4, 1, 4, 4, 3, 5, 3,
                         /* P1: */ 0, 2, 1, 2, 4, 1, 5, 1};
 const uint8_t pos3[] = {/* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
                         /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
-const uint8_t *startPos[] = {pos0, pos1, pos2, pos3};
+const uint8_t pos4[] = {/* P0: */ 1, 2, 1, 3, 2, 4, 2, 5,
+                        /* P1: */ 3, 0, 3, 1, 4, 2, 4, 3};
+const uint8_t pos5[] = {/* P0: */ 0, 1, 0, 2, 0, 3, 1, 4,
+                        /* P1: */ 4, 1, 5, 2, 5, 3, 5, 4};
+const uint8_t pos6[] = {/* P0: */ 0, 2, 0, 3, 2, 5, 3, 5,
+                        /* P1: */ 2, 0, 3, 0, 5, 2, 5, 3};
+const uint8_t pos7[] = {/* P0: */ 0, 2, 1, 2, 1, 5, 2, 5,
+                        /* P1: */ 3, 0, 4, 0, 4, 3, 5, 3};
+const uint8_t pos8[] = {/* P0: */ 0, 1, 1, 2, 2, 4, 3, 5,
+                        /* P1: */ 5, 4, 4, 3, 3, 1, 2, 0};
+const uint8_t pos9[] = {/* P0: */ 1, 0, 1, 2, 1, 3, 3, 5,
+                        /* P1: */ 4, 5, 4, 3, 4, 2, 2, 0};
+const uint8_t *startPos[] = {pos0, pos1, pos2, pos3, pos4,
+                             pos5, pos6, pos7, pos8, pos9};
 
 // Piece coordinates (x, y pairs, P0 first then P1) of a start layout.
 const uint8_t *getStartPosition(uint8_t posIndex) {

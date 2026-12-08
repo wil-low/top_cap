@@ -53,8 +53,9 @@ Board coordinates are `(x, y)` with the board drawn at `BOARD_X, BOARD_Y`
 with `CELL_SIZE`-px cells. Fixed corners: `Bottle0` at `(0, BOARD_SIZE-1)`,
 `Bottle1` at `(BOARD_SIZE-1, 0)`.
 
-Four start layouts (`pos0`–`pos3` in `core.cpp`, indexed by `startPosition`)
-implement the setup variant from rules.md plus one alternate.
+Ten start layouts (`pos0`–`pos9` in `core.cpp`, indexed by
+`startPosition`); the first implement the setup variants from rules.md, the
+rest are alternates.
 
 ## State Machine
 
