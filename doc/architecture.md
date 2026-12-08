@@ -86,9 +86,11 @@ implement the setup variant from rules.md plus one alternate.
 - `initGame()` computes the starting phase from the levels picked on the
   setup screen; `enterSetup()` (triggered by BTN_C anywhere on the board)
   returns to `Setup` and cancels any running move animations.
-- In AI-vs-AI games (`players[0]` is not Human), the game restarts
-  automatically with the same setup after the game-over overlay has blinked
-  5 times (~10 s); BTN_C still interrupts to the setup screen.
+- At game over, the winner's P0/P1 text blinks on a 1 s cadence; BTN_A
+  starts a new game with the current setup. In AI-vs-AI games
+  (`players[0]` is not Human), the game also restarts automatically with the
+  same setup after the winner text has blinked 5 times (~10 s); BTN_C still
+  interrupts to the setup screen.
 
 ## Move Engine
 
@@ -146,16 +148,19 @@ The `A` press applies the move and transitions via `advanceTurn()`.
 Pure immediate-mode drawing each frame; no caching.
 
 - `drawBoard()` — grid lines, pieces (P0 hollow, P1 filled), bottle bitmaps
-  (`spr_bottle0/1` in PROGMEM), then calls `drawPieceSelection()`.
-- `drawPieceSelection()` — whose-turn marker, winner display, corner marks
-  on the cursor cell, valid-move dots for the selected piece, and a
-  direction highlight (`dirSel`).
+  (`spr_bottle0/1` in PROGMEM), then calls `drawPieceSelection()`. At game
+  over, tinting marks the deciding pieces in grey: the last-moved piece
+  after a bottle capture, or all of the rival's pieces after a stalemate
+  win.
+- `drawPieceSelection()` — whose-turn marker (blinking the winner's P0/P1
+  text at game over), corner marks on the cursor cell, valid-move dots for
+  the selected piece, and a direction highlight (`dirSel`).
 
 ## Input (human turn)
 
 Arrows move the cursor (`adjustDirSel()` keeps `dirSel` on a legal
 direction), **B** cycles direction, **A** confirms the move. In `GameOver`,
-**C** restarts.
+**A** starts a new game with the current setup and **C** returns to Setup.
 
 ## Build & Run
 

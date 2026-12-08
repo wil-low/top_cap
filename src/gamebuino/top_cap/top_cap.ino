@@ -14,11 +14,11 @@ enum class Phase : uint8_t {
 
 const uint8_t AI_DELAY_FRAMES = 30;
 
-// The game runs at 20 FPS (50 ms per frame); the game-over overlay blinks
-// on a 1 s cadence so the final board position stays visible too.
+// The game runs at 20 FPS (50 ms per frame); the winner's P0/P1 text blinks
+// on a 1 s cadence at game over.
 const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
 
-// AI-vs-AI games restart automatically after the overlay has blinked this
+// AI-vs-AI games restart automatically after the winner text has blinked this
 // many times (one blink = 1 s shown + 1 s hidden), keeping the setup.
 const uint8_t AI_RESTART_BLINKS = 5;
 
@@ -48,7 +48,7 @@ uint8_t dirSel = 0;
 uint8_t startPosition = 0;
 Phase phase = Phase::Setup;
 uint8_t aiDelay = 0;
-uint16_t gameOverFrames = 0; // frames since game over (overlay blink)
+uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 
 // Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION) and the selected
 // choice per row. Defaults: P0 human, P1 L4, layout 0. P1 can only be an
@@ -188,14 +188,29 @@ void drawBoard() {
     }
 
     // pieces
+    // At game over, tint pieces grey: the last-moved piece after a bottle
+    // capture, or the stuck rival after a win by stalemate.
+    bool grayLastMove = gameState.winner == Piece::Bottle0 ||
+                        gameState.winner == Piece::Bottle1;
+    uint8_t grayPlayer = Piece::None;
+    if (grayLastMove) {
+        grayPlayer = gameState.board[slideMove.dstX][slideMove.dstY].player;
+    } else if (gameState.winner == Piece::P0 || gameState.winner == Piece::P1) {
+        grayPlayer = (gameState.winner == Piece::P0) ? Piece::P1 : Piece::P0;
+    }
     gb.display.setColor(BLACK);
 
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
             if (slideActive && i == slideMove.srcX && j == slideMove.srcY)
                 continue; // the sliding piece is drawn at its position
-            drawPiece(gameState.board[i][j].player, BOARD_X + i * CELL_SIZE,
-                      BOARD_Y + j * CELL_SIZE);
+            Piece player = gameState.board[i][j].player;
+            bool grey =
+                player != Piece::None &&
+                (grayLastMove ? (i == slideMove.dstX && j == slideMove.dstY)
+                              : (player == grayPlayer));
+            gb.display.setColor(grey ? GRAY : BLACK);
+            drawPiece(player, BOARD_X + i * CELL_SIZE, BOARD_Y + j * CELL_SIZE);
         }
     }
 
@@ -212,6 +227,7 @@ void drawBoard() {
         int yoff = (dy * CELL_SIZE * (int)e + 128) >> 8;
         uint8_t x = (uint8_t)(BOARD_X + slideMove.srcX * CELL_SIZE + xoff);
         uint8_t y = (uint8_t)(BOARD_Y + slideMove.srcY * CELL_SIZE + yoff);
+        gb.display.setColor(BLACK); // the piece loop may have left GRAY set
         drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x, y);
     }
     drawPieceSelection(gameState.curPlayer);
@@ -234,15 +250,26 @@ void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
 }
 
 void drawPieceSelection(Piece player) {
-    // whose turn is
-    gb.display.setColor(BLACK);
-    gb.display.cursorX = 4;
-    gb.display.cursorY = 38;
-    gb.display.print(F("P0"));
+    // whose turn is; at game over, blink the winner's text on a 1 s cadence
+    bool blinkWinnerOff =
+        gameState.winner != Piece::None &&
+        ((gameOverFrames - 1) / OVERLAY_PERIOD_FRAMES) % 2 != 0;
+    uint8_t winner =
+        (gameState.winner == Piece::Bottle1 || gameState.winner == Piece::P1)
+            ? 1
+            : 0;
 
-    gb.display.cursorX = 72;
-    gb.display.cursorY = 5;
-    gb.display.print(F("P1"));
+    gb.display.setColor(BLACK);
+    if (!blinkWinnerOff || winner != 0) {
+        gb.display.cursorX = 4;
+        gb.display.cursorY = 38;
+        gb.display.print(F("P0"));
+    }
+    if (!blinkWinnerOff || winner != 1) {
+        gb.display.cursorX = 72;
+        gb.display.cursorY = 5;
+        gb.display.print(F("P1"));
+    }
 
     if (player == Piece::P0)
         gb.display.drawFastHLine(4, 45, 7);
@@ -253,72 +280,43 @@ void drawPieceSelection(Piece player) {
     // P1's below the top-right text
     drawLevelBadge(6, 34, players[0].level);
     drawLevelBadge(74, 1, players[1].level);
-    if (gameState.winner != Piece::None) {
-        // blink the overlay: 1 s shown, 1 s hidden, revealing the board
-        if (((gameOverFrames - 1) / OVERLAY_PERIOD_FRAMES) % 2 != 0)
-            return;
-        // blank the text rows and report who won and why
-        uint8_t ty = (LCDHEIGHT - 2 * gb.display.fontHeight) / 2 - 1;
-        gb.display.setColor(WHITE);
-        gb.display.fillRect(BOARD_X, ty, BOARD_SIZE * CELL_SIZE,
-                            2 * gb.display.fontHeight + 2);
-        gb.display.setColor(BLACK);
-        uint8_t num = (gameState.winner == Piece::Bottle0 ||
-                       gameState.winner == Piece::P0)
-                          ? 0
-                          : 1;
-        uint8_t cx = 84 / 2;
-        gb.display.cursorY = ty;
-        gb.display.cursorX = cx - (7 * 4) / 2; // "P<n> WINS"
-        gb.display.print(F("P"));
-        gb.display.print(static_cast<uint8_t>(num));
-        gb.display.print(F(" WINS"));
-        gb.display.cursorY += gb.display.fontHeight;
-        if (gameState.winner == Piece::Bottle0 ||
-            gameState.winner == Piece::Bottle1) {
-            gb.display.cursorX = cx - (10 * 4) / 2;
-            gb.display.print(F("BASE TAKEN"));
-        } else {
-            gb.display.cursorX = cx - (11 * 4) / 2;
-            gb.display.print(F("RIVAL STUCK"));
-        }
-    } else {
-        const Cell &piece = gameState.board[pSelX][pSelY];
-        bool canSelect = (piece.player == player) && piece.dir;
+    if (gameState.winner != Piece::None)
+        return;
 
-        gb.display.setColor(canSelect ? GRAY : BLACK);
-        uint8_t x = BOARD_X + pSelX * CELL_SIZE;
-        uint8_t y = BOARD_Y + pSelY * CELL_SIZE;
-        gb.display.drawPixel(x, y);
-        gb.display.drawPixel(x + CELL_SIZE - 1, y);
-        gb.display.drawPixel(x + CELL_SIZE - 1, y + CELL_SIZE - 1);
-        gb.display.drawPixel(x, y + CELL_SIZE - 1);
-        gb.display.setColor(BLACK);
+    const Cell &piece = gameState.board[pSelX][pSelY];
+    bool canSelect = (piece.player == player) && piece.dir;
 
-        if (canSelect) {
-            // draw valid moves
-            uint8_t dstX, dstY;
-            for (uint8_t k = 0; k < 8; ++k) {
-                if ((piece.dir & (1 << k)) &&
-                    relPos(pSelX, pSelY, static_cast<Direction>(k),
-                           piece.distance, dstX, dstY)) {
-                    x = BOARD_X + dstX * CELL_SIZE;
-                    y = BOARD_Y + dstY * CELL_SIZE;
-                    gb.display.fillRect(x + 3, y + 3, 2, 2);
-                    if (dirSel == k) {
-                        gb.display.drawPixel(x + 2, y + 2);
-                        gb.display.drawPixel(x + CELL_SIZE - 3, y + 2);
-                        gb.display.drawPixel(x + CELL_SIZE - 3,
-                                             y + CELL_SIZE - 3);
-                        gb.display.drawPixel(x + 2, y + CELL_SIZE - 3);
-                    }
+    gb.display.setColor(canSelect ? GRAY : BLACK);
+    uint8_t x = BOARD_X + pSelX * CELL_SIZE;
+    uint8_t y = BOARD_Y + pSelY * CELL_SIZE;
+    gb.display.drawPixel(x, y);
+    gb.display.drawPixel(x + CELL_SIZE - 1, y);
+    gb.display.drawPixel(x + CELL_SIZE - 1, y + CELL_SIZE - 1);
+    gb.display.drawPixel(x, y + CELL_SIZE - 1);
+    gb.display.setColor(BLACK);
+
+    if (canSelect) {
+        // draw valid moves
+        uint8_t dstX, dstY;
+        for (uint8_t k = 0; k < 8; ++k) {
+            if ((piece.dir & (1 << k)) &&
+                relPos(pSelX, pSelY, static_cast<Direction>(k), piece.distance,
+                       dstX, dstY)) {
+                x = BOARD_X + dstX * CELL_SIZE;
+                y = BOARD_Y + dstY * CELL_SIZE;
+                gb.display.fillRect(x + 3, y + 3, 2, 2);
+                if (dirSel == k) {
+                    gb.display.drawPixel(x + 2, y + 2);
+                    gb.display.drawPixel(x + CELL_SIZE - 3, y + 2);
+                    gb.display.drawPixel(x + CELL_SIZE - 3, y + CELL_SIZE - 3);
+                    gb.display.drawPixel(x + 2, y + CELL_SIZE - 3);
                 }
             }
         }
-        // gb.display.cursorX = 3;
-        // gb.display.cursorY = 0;
-        // gb.display.print(validMoveCount);
     }
+    // gb.display.cursorX = 3;
+    // gb.display.cursorY = 0;
+    // gb.display.print(validMoveCount);
 }
 
 // Start the slide animation for a confirmed move; slideState is committed
@@ -459,6 +457,11 @@ void handleAiTurn() {
 }
 
 void handleGameOver() {
+    // A restarts a new game with the current setup
+    if (gb.buttons.pressed(BTN_A)) {
+        initGame(startPosition);
+        return;
+    }
     ++gameOverFrames;
     // when P0 is an AI, restart with the same setup after the blinks
     if (players[0].level != AI_Level::Human &&
