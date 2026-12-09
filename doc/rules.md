@@ -1,6 +1,6 @@
-# Top-Cap
+# Top Cap
 
-> *As freezing winter winds blow outside, you relax in a cozy chair at your favorite local pub along with your friends. There is nothing to do besides enjoy each other's company and come up with games using whatever can be found nearby. One friend found some empty bottles, caps, and an old game board in a corner. Before you both know it, a game idea has come to you where the goal is simple: the player who moves their cap into their opponent's bottle will win. However, getting there can be tricky because each cap affects how the other caps move. The path to victory is an elusive puzzle — can you out-wit your opponent and become the **Top-Cap**?*
+> *As freezing winter winds blow outside, you relax in a cozy chair at your favorite local pub along with your friends. There is nothing to do besides enjoy each other's company and come up with games using whatever can be found nearby. One friend found some empty bottles, caps, and an old game board in a corner. Before you both know it, a game idea has come to you where the goal is simple: the player who moves their cap into their opponent's bottle will win. However, getting there can be tricky because each cap affects how the other caps move. The path to victory is an elusive puzzle — can you out-wit your opponent and become the **Top Cap**?*
 
 ---
 
@@ -53,7 +53,10 @@ This movement must stay within the grid, and cannot land on or pass over either:
 
 ## Setup Variants
 
-After your first game, try these different starting layouts!
+The game offers 16 starting layouts (numbers `00`–`15` on the setup screen).
+After your first game, try some of them! The three classic variants are
+diagrammed below (layout `#00`–`#02`); see
+[start_positions.md](start_positions.md) for how the full set was designed.
 
 **Variant 1**
 

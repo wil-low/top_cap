@@ -1,4 +1,4 @@
-# Top-Cap AI Strategies
+# Top Cap AI Strategies
 
 ## Overview
 

@@ -1,0 +1,59 @@
+# Top Cap for Gamebuino Classic
+
+A Gamebuino Classic (Arduino/ATmega328) port of **Top Cap**, the 2-player
+puzzle game by Enrico Gandolfo (Thunder Gryph Games, 2024).
+
+Move your bottle caps across the 6×6 board and land one on your opponent's
+corner bottle to win. Each cap moves in a straight line (orthogonal or
+diagonal) a number of spaces equal to the caps adjacent to it — counting
+*both* colors. Moves can't land on or jump over other caps, and if you have
+no legal move on your turn, you lose. A light game with real puzzle depth.
+
+- Original game: <https://boardgamegeek.com/boardgame/381021/top-cap>
+- Rules, board setup and win/loss conditions: [doc/rules.md](doc/rules.md)
+
+## Features
+
+- A human plays as P0 against an AI opponent (levels L1–L4) on one
+  Gamebuino Classic; all four levels run the same minimax engine with
+  different search depth, beam width, evaluation noise and blunder rates
+  ([doc/strategy.md](doc/strategy.md)). AI-vs-AI games also work
+- 16 start layouts selectable in-game
+- Adjustable speed, persistent settings (EEPROM), win statistics
+- Animated AI moves (replayed as button presses) and piece slides
+- In-game help pages covering the rules
+
+## Build & Run
+
+Requires [arduino-cli](https://arduino-cli.dev) with the `arduino:avr`
+platform and the Gamebuino library.
+
+```sh
+cd src/gamebuino
+make all      # compile → bin/TOP_CAP.HEX
+```
+
+Copy `bin/TOP_CAP.HEX` to Gamebuino Classic SD card.
+
+## Tests
+
+Host-side tests compile the same `core.cpp` the sketch uses and exercise the
+rules and all AI levels; see [tests/README.md](tests/README.md).
+
+```sh
+cd tests && ./run.sh
+```
+
+## Documentation
+
+| Topic | File |
+|-------|------|
+| Game rules, board setup, win/loss conditions | [doc/rules.md](doc/rules.md) |
+| Code structure, state machine, move engine | [doc/architecture.md](doc/architecture.md) |
+| AI difficulty levels and their algorithms | [doc/strategy.md](doc/strategy.md) |
+| Start layout design | [doc/start_positions.md](doc/start_positions.md) |
+
+## Credits
+
+- Original game design: Enrico Gandolfo
+- Gamebuino port, AI and implementation: see the git history

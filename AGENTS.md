@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Top-Cap on Gamebuino: an Arduino/C++ sketch implementing the bottle-cap board
+Top Cap on Gamebuino: an Arduino/C++ sketch implementing the bottle-cap board
 game. This file routes agents to the right documentation.
 
 ## Routing

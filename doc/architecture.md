@@ -1,6 +1,6 @@
-# Top-Cap Architecture
+# Top Cap Architecture
 
-Gamebuino (Arduino/ATmega328) implementation of Top-Cap — see
+Gamebuino (Arduino/ATmega328) implementation of Top Cap — see
 [rules.md](rules.md) for the game and [strategy.md](strategy.md) for the AI
 design.
 

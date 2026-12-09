@@ -1,4 +1,4 @@
-# Top-Cap AI Tests
+# Top Cap AI Tests
 
 Host-side tests for the game logic and AI levels. The pure game logic lives
 in `src/gamebuino/top_cap/core.h`/`core.cpp` (no Arduino dependencies) and
