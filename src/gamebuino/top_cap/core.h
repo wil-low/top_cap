@@ -146,10 +146,11 @@ extern Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 // Number of start layouts in core.cpp's startPos[] table.
 extern const uint8_t startPosCount;
 void initBoard(GameState &gs, uint8_t posIndex);
-// Byte i of the packed piece coordinates of a start layout: one byte per
-// piece, high nibble x, low nibble y; P0's four bytes first (0..3), then
-// P1's (4..7). The tables live in flash on AVR, so they are read through
-// this accessor (which also works unchanged on the host); i runs 0..7.
+// Byte i of the packed piece coordinates of a start layout: high nibble x,
+// low nibble y. Only P0's pieces are stored (i 0..3); P1's (i 4..7) are the
+// 180-degree rotation, derived by the accessor. The tables live in flash on
+// AVR, so they are read through this accessor (which also works unchanged
+// on the host).
 uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index);
 bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
             uint8_t &outX, uint8_t &outY);

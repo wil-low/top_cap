@@ -190,13 +190,10 @@ int main() {
                            found, movesP0, minDistToBottle(gs, Piece::P0),
                            minDistToBottle(gs, Piece::P1));
                     printDiagram(gs);
-                    printf("    /* #NN = P0: */");
+                    printf("    /* #NN: */");
                     for (int i = 0; i < 4; ++i)
                         printf(" 0x%02X,",
                                (cand.cells[i][0] << 4) | cand.cells[i][1]);
-                    printf(" /* P1: */");
-                    for (int i = 0; i < 4; ++i)
-                        printf(" 0x%02X,", (rot[i][0] << 4) | rot[i][1]);
                     printf("\n\n");
                 }
 

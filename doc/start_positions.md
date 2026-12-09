@@ -6,8 +6,8 @@ are chosen, and how to add new ones.
 The setup screen shows the layout number (two digits, `00`–`15`) with an
 8×8 preview; the number is the index into `startPos[]`, and
 `startPosCount` (= `sizeof(startPos) / 8`) bounds the selector. Each entry
-is 8 bytes: one per piece, P0's four first, each packing the (x, y)
-coordinate into nibbles (`x << 4 | y`); P1's pieces are the 180-degree
+is 4 bytes: P0's pieces only (one byte per piece, packing the (x, y)
+coordinate into nibbles, `x << 4 | y`); P1's pieces are the 180-degree
 rotation of P0's.
 
 ## Quality criteria
@@ -43,10 +43,9 @@ of writing); most of them play alike. The workflow that produced `#10`–`#15`:
    python3 - <<'EOF'
    import re
    for line in open('layouts.txt'):
-       if '/* #NN = P0: */' not in line:
+       if '/* #NN: */' not in line:
            continue
-       p0 = line.split('/* P1: */')[0]
-       cells = [int(x, 16) for x in re.findall(r'0x[0-9A-Fa-f]+', p0)]
+       cells = [int(x, 16) for x in re.findall(r'0x[0-9A-Fa-f]+', line)]
        print(' '.join(f'{(b >> 4) & 15} {b & 15}' for b in cells))
    EOF
    ```
@@ -79,8 +78,8 @@ are alternates. `#10`–`#15` were added through the workflow above:
 ## Adding a new position
 
 1. Follow the workflow above and pick the layout.
-2. Pack the entry: `/* #NN = P0: */ x0y0, x1y1, x2y2, x3y3 as (x << 4 | y)
-   bytes, /* P1: */ the rotated bytes`, and append it to `startPos[]` in
+2. Pack the entry: `/* #NN: */` followed by P0's four piece bytes
+   (`x << 4 | y`), and append it to `startPos[]` in
    `core.cpp` (the table is inside `// clang-format off` / `on`).
    `startPosCount` updates automatically.
 3. Bump `KNOWN_LAYOUTS` in `tests/pos_gen.cpp` so the generator keeps

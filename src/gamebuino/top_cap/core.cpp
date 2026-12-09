@@ -18,46 +18,52 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 static int16_t aiRootScores[4 * 8];
 
 // Start-layout piece tables live in flash on AVR (PROGMEM): RAM freed for
-// the AI search stack. One unified area, 8 bytes per
-// layout; read only via getStartPositionByte(). Each byte packs one piece
+// the AI search stack. One unified area, 4 bytes per layout — P0's pieces
+// only, since P1's are the 180-degree rotation and are derived on read;
+// read only via getStartPositionByte(). Each byte packs one piece
 // coordinate: high nibble x, low nibble y (BOARD_SIZE is 6, so 4 bits per
 // coordinate fit).
 
 // clang-format off
 
 static const uint8_t startPos[] POS_PROGMEM = {
-    /* #00 = P0: */ 0x02, 0x13, 0x24, 0x35, /* P1: */ 0x20, 0x31, 0x42, 0x53,
-    /* #01 = P0: */ 0x04, 0x14, 0x24, 0x34, /* P1: */ 0x21, 0x31, 0x41, 0x51,
-    /* #02 = P0: */ 0x04, 0x14, 0x43, 0x53, /* P1: */ 0x02, 0x12, 0x41, 0x51,
-    /* #03 = P0: */ 0x03, 0x13, 0x24, 0x25, /* P1: */ 0x30, 0x31, 0x42, 0x52,
-    /* #04 = P0: */ 0x12, 0x13, 0x24, 0x25, /* P1: */ 0x30, 0x31, 0x42, 0x43,
-    /* #05 = P0: */ 0x01, 0x02, 0x03, 0x14, /* P1: */ 0x41, 0x52, 0x53, 0x54,
-    /* #06 = P0: */ 0x02, 0x03, 0x25, 0x35, /* P1: */ 0x20, 0x30, 0x52, 0x53,
-    /* #07 = P0: */ 0x02, 0x12, 0x15, 0x25, /* P1: */ 0x30, 0x40, 0x43, 0x53,
-    /* #08 = P0: */ 0x01, 0x12, 0x24, 0x35, /* P1: */ 0x54, 0x43, 0x31, 0x20,
-    /* #09 = P0: */ 0x10, 0x12, 0x13, 0x35, /* P1: */ 0x45, 0x43, 0x42, 0x20,
-    /* #10 = P0: */ 0x13, 0x24, 0x44, 0x55, /* P1: */ 0x42, 0x31, 0x11, 0x00,
-    /* #11 = P0: */ 0x02, 0x10, 0x13, 0x34, /* P1: */ 0x53, 0x45, 0x42, 0x21,
-    /* #12 = P0: */ 0x10, 0x11, 0x15, 0x24, /* P1: */ 0x45, 0x44, 0x40, 0x31,
-    /* #13 = P0: */ 0x14, 0x15, 0x43, 0x54, /* P1: */ 0x41, 0x40, 0x12, 0x01,
-    /* #14 = P0: */ 0x14, 0x22, 0x25, 0x35, /* P1: */ 0x41, 0x33, 0x30, 0x20,
-    /* #15 = P0: */ 0x03, 0x04, 0x25, 0x35, /* P1: */ 0x52, 0x51, 0x30, 0x20};
+    /* #00: */ 0x02, 0x13, 0x24, 0x35,
+    /* #01: */ 0x04, 0x14, 0x24, 0x34,
+    /* #02: */ 0x04, 0x14, 0x43, 0x53,
+    /* #03: */ 0x03, 0x13, 0x24, 0x25,
+    /* #04: */ 0x12, 0x13, 0x24, 0x25,
+    /* #05: */ 0x01, 0x02, 0x03, 0x14,
+    /* #06: */ 0x02, 0x03, 0x25, 0x35,
+    /* #07: */ 0x02, 0x12, 0x15, 0x25,
+    /* #08: */ 0x01, 0x12, 0x24, 0x35,
+    /* #09: */ 0x10, 0x12, 0x13, 0x35,
+    /* #10: */ 0x13, 0x24, 0x44, 0x55,
+    /* #11: */ 0x02, 0x10, 0x13, 0x34,
+    /* #12: */ 0x10, 0x11, 0x15, 0x24,
+    /* #13: */ 0x14, 0x15, 0x43, 0x54,
+    /* #14: */ 0x14, 0x22, 0x25, 0x35,
+    /* #15: */ 0x03, 0x04, 0x25, 0x35};
 
 // Number of start layouts in the table above (the setup UI cycles these).
-const uint8_t startPosCount = sizeof(startPos) / 8;
+const uint8_t startPosCount = sizeof(startPos) / 4;
 
 // clang-format on
 
-// Byte i of the packed piece coordinates of a start layout: one byte per
-// piece, high nibble x, low nibble y; P0's four bytes first (0..3), then
-// P1's (4..7). pgm_read on AVR, plain access on the host.
+// Byte i of the packed piece coordinates of a start layout: high nibble x,
+// low nibble y. Only P0's four pieces are stored (indices 0..3); P1's
+// pieces (indices 4..7) are the 180-degree rotation, derived here. pgm_read
+// on AVR, plain access on the host.
 uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index) {
-    const uint8_t *p = startPos + 8 * posIndex;
+    const uint8_t *p = startPos + 4 * posIndex + (index & 3);
 #if defined(__AVR__)
-    return pgm_read_byte(p + index);
+    uint8_t b = pgm_read_byte(p);
 #else
-    return p[index];
+    uint8_t b = *p;
 #endif
+    if (index < 4)
+        return b;
+    // 180-degree rotation: (x, y) -> (BOARD_SIZE-1-x, BOARD_SIZE-1-y)
+    return ((BOARD_SIZE - 1 - (b >> 4)) << 4) | (BOARD_SIZE - 1 - (b & 0x0F));
 }
 
 // Reset the board and place bottles + pieces for the given start layout.
