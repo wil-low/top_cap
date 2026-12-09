@@ -21,7 +21,11 @@ enum class HelpSource : uint8_t {
     PauseMenu
 };
 
-const uint8_t AI_DELAY_FRAMES = 20;
+// "Thinking" pause per AI level before its turn (frames, indexed by
+// AI_Level - 1 = L1..L4): weak levels hesitate, strong levels answer fast
+// so they feel like they think quickly. Baseline values; scaled by the
+// SPEED setup row like the other animation constants.
+const uint8_t AI_DELAY_FRAMES[4] = {20, 14, 8, 4};
 
 // The game runs at 20 FPS (50 ms per frame); the winner's P0/P1 text blinks
 // on a 1 s cadence at game over (baseline; scaled by the SPEED setup row).
@@ -72,7 +76,6 @@ uint8_t speedSel = 0;
 // OVERLAY_PERIOD_FRAMES constants), 2 = half. applySpeed() refreshes the
 // frame counts below.
 const uint8_t SPEED_MULT[4] = {8, 6, 4, 2};
-uint8_t aiDelayMax;          // pause before the AI starts a turn
 uint8_t aiKeyInterval;       // frames between AI animation key presses
 uint8_t slideFrames;         // frames of the piece slide animation
 uint8_t overlayPeriodFrames; // game-over winner-text blink half-period
@@ -110,10 +113,17 @@ void saveSettings() {
 
 void applySpeed() {
     const uint8_t m = SPEED_MULT[speedSel];
-    aiDelayMax = (uint8_t)((AI_DELAY_FRAMES * m) / 8);
     aiKeyInterval = (uint8_t)((AI_KEY_INTERVAL_FRAMES * m) / 8);
     slideFrames = (uint8_t)((SLIDE_FRAMES * m) / 8);
     overlayPeriodFrames = (uint8_t)((OVERLAY_PERIOD_FRAMES * m) / 8);
+}
+
+// Pause (frames) before the AI at `player`'s turn starts: the level's
+// baseline AI_DELAY_FRAMES entry scaled by the SPEED setup row.
+uint8_t aiDelayFor(Piece player) {
+    const uint8_t lvl = (uint8_t)players[player == Piece::P0 ? 0 : 1].level - 1;
+    const uint8_t m = SPEED_MULT[speedSel];
+    return (uint8_t)((AI_DELAY_FRAMES[lvl] * m) / 8);
 }
 
 // AI move animation: walk the cursor to the piece, then press B until the
@@ -204,7 +214,7 @@ void initGame(uint8_t posIndex) {
     aiDelay = 0;
     phase = isAi(curPlayer(gameState)) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
-        aiDelay = aiDelayMax;
+        aiDelay = aiDelayFor(curPlayer(gameState));
 
     initBoard(gameState, posIndex);
     updateValidMoves(gameState);
@@ -224,7 +234,7 @@ void advanceTurn() {
         playSoundVictory();
     } else if (isAi(curPlayer(gameState))) {
         phase = Phase::AiTurn;
-        aiDelay = aiDelayMax;
+        aiDelay = aiDelayFor(curPlayer(gameState));
     } else {
         phase = Phase::HumanTurn;
     }

@@ -223,7 +223,8 @@ start menu's Play begins the game, and BTN_C on the board opens the pause
 menu whose Exit returns to the start menu. The AI is driven by the
 `Phase` state machine:
 after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
-waits `AI_DELAY_FRAMES`, then replays the chosen move as button presses
+waits the moving level's `AI_DELAY_FRAMES` pause (strong levels pause less),
+then replays the chosen move as button presses
 (see `doc/architecture.md`).
 
 Host-side regression tests live in `tests/` (see `tests/README.md`). Note:

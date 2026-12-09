@@ -89,8 +89,8 @@ rotation, derived by the accessor.
 
 - `advanceTurn()` is the single transition function: `winner` set →
   `GameOver`; otherwise next `curPlayer` is an AI (`isAi()`) → `AiTurn`
-  (arming `aiDelay = aiDelayMax`, the speed-scaled `AI_DELAY_FRAMES`, so the
-  position is visible); else `HumanTurn`.
+  (arming `aiDelay = aiDelayFor(curPlayer)` — the moving level's
+  `AI_DELAY_FRAMES` entry scaled by SPEED, so the position is visible; else `HumanTurn`.
 - `initGame()` computes the starting phase from the levels picked on the
   setup screen; the pause menu's Exit runs `enterSetup()` (cancels any
   running move animations) and shows the start menu. The setup selections
@@ -163,7 +163,8 @@ to the piece, `B` to pick the direction, `A` to confirm) is replayed every
 input uses. All four timing knobs — AI pause, key interval, slide duration
 and the game-over blink cadence — scale with the SPEED setup row (1 =
 slowest, 4 = fastest) via `applySpeed()`; the baseline constants
-(`AI_DELAY_FRAMES`, `AI_KEY_INTERVAL_FRAMES`, `SLIDE_FRAMES`,
+(`AI_DELAY_FRAMES` — a per-level table, so strong levels pause less than
+weak ones, `AI_KEY_INTERVAL_FRAMES`, `SLIDE_FRAMES`,
 `OVERLAY_PERIOD_FRAMES`) apply at SPEED 3.
 The `A` press applies the move and transitions via `advanceTurn()`.
 
