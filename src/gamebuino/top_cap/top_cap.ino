@@ -32,11 +32,11 @@ const uint8_t AI_KEY_INTERVAL_FRAMES = 6;
 const uint8_t SLIDE_FRAMES = 10;
 
 // 'bottle0', 8x8px
-const byte spr_bottle0[] PROGMEM = {8,    8,    0x42, 0xbd, 0x42,
-                                    0x42, 0x42, 0x42, 0xbd, 0x42};
+const byte spr_bottle0[] PROGMEM = {8,    8,    0x40, 0xa0, 0x40,
+                                    0x40, 0x40, 0x42, 0xbd, 0x42};
 // 'bottle1', 8x8px
-const byte spr_bottle1[] PROGMEM = {8,    8,    0x7e, 0xbd, 0xc3,
-                                    0xc3, 0xc3, 0xc3, 0xbd, 0x7e};
+const byte spr_bottle1[] PROGMEM = {8,    8,    0x7e, 0xbd, 0x43,
+                                    0x03, 0x03, 0x03, 0x05, 0x02};
 
 Gamebuino gb;
 GameState gameState;
