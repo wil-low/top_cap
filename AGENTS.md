@@ -9,6 +9,7 @@ game. This file routes agents to the right documentation.
 |-------|------|
 | Game rules, board setup, win/loss conditions | `doc/rules.md` |
 | AI difficulty levels and their algorithms | `doc/strategy.md` |
+| Start-layout selection and adding new positions | `doc/start_positions.md` |
 | Code structure, state machine, move engine | `doc/architecture.md` |
 | Build, run, simulate | `doc/architecture.md` § Build & Run |
 

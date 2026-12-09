@@ -30,6 +30,13 @@ is compiled directly by these tests — the same code the sketch runs.
   to the opponent's bottle (no quick wins); prints ready-to-paste `startPos[]`
   entries plus ASCII diagrams. Build manually (see the file header) and pipe
   the output to a file — thousands of layouts qualify.
+- `pos_eval.cpp` — tool (not a regression test): evaluates candidate start
+  layouts read from stdin (one per line: `x0 y0 x1 y1 x2 y2 x3 y3`, P0 cells;
+  P1 is the 180° rotation). Re-checks the pos_gen quality criteria, then
+  plays N mirror games with one AI level and reports opening-move counts,
+  bottle distances and P0/P1/draw results. Used to pick balanced, interesting
+  layouts — see `doc/start_positions.md`. Build manually (see the file
+  header): `./pos_eval [level=4] [games=8] [turnLimit=200] < cells.txt`.
 - `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal`/`ai_params`
   against the sketch's `core.cpp`, run the three regression tests plus
   `ai_params`, then the matrix.
