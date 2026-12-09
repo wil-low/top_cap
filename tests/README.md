@@ -25,6 +25,14 @@ is compiled directly by these tests — the same code the sketch runs.
   layout, measures how repetitive each AI level's first move of the game
   is (distinct openers, share of the top one). Used to validate the
   `debutPick` knob; build manually (see the file header).
+- `ai_prof.cpp` — diagnostic tool (not a regression test): plays mirror
+  games at one AI level and profiles `aiSelectMove` — wall time per move
+  plus minimax node/eval/applyMove counts via the `AI_PROF` counters in
+  `core.cpp` (compiled in only with `-DAI_PROF`; the sketch never sees
+  them). Host timing is an algorithmic indicator, not device time (the
+  AVR is ~100–200x slower); node counts and ns/node carry over. Build
+  manually (see the file header): `./ai_prof [level=4] [games=1]
+  [turnLimit=200] [layout=auto]`.
 - `pos_gen.cpp` — tool (not a regression test): enumerates 180°-symmetric
   start layouts with more than 12 opening moves per side and no piece close
   to the opponent's bottle (no quick wins); prints ready-to-paste `startPos[]`

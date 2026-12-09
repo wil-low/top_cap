@@ -35,3 +35,28 @@ Options if it ever matters (e.g. deeper search on slower hardware):
 
 Decision for now: keep as-is — 73 B of state and the stack headroom are fine
 on the Uno, and the cache keeps the UI layer simple.
+
+## L4 search profile — the search is small, the animation is the suspect
+
+Measured with `tests/ai_prof.cpp` (AI_PROF counters in core.cpp), L4 mirror
+games on the host (x86, -O2; ~3 games, 75 moves):
+
+- **~147 minimax nodes per move on average** (min 0 = blunder path, max
+  ~640), 49% of moves under 100 nodes, ~98% under 500. Beam 6 + depth 4
+  with alpha-beta keeps the tree tiny; the 5% blunder rate shows up as the
+  0-node bucket.
+- **~0.3 ms average per `aiSelectMove`** on the host (max ~1.6 ms), ~2 µs
+  per node. Root move counts average ~10 (max 22).
+- Extrapolating to the ATmega328 (~100–200x slower, byte-wise ops):
+  tens of milliseconds to ~0.1–0.3 s worst case per move — the search is
+  **not** plausibly the reason L4 feels slow.
+
+Implication: if L4 still feels slow on-device, look at the move replay
+instead of the search — `handleAiTurn()`'s `aiDelay` (already reduced per
+level) plus the button-press walk at `AI_KEY_INTERVAL_FRAMES` (6 frames
+per key × walk length + B presses + 10-frame slide) dominates a sub-second
+search. Candidates: larger `AI_KEY_INTERVAL_FRAMES` steps (skip the walk
+animation for AI moves?), or a shorter/faster replay for strong levels.
+
+For deeper searches later, re-run `./ai_prof` to watch the node-count
+histogram — it is the one number that scales with AVR wall time.

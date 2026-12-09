@@ -12,6 +12,15 @@ Player players[2];
 Move validMoves[4 * 8];
 uint8_t validMoveCount;
 
+#ifdef AI_PROF
+// Optional profiling counters, compiled in only by tests/ai_prof.cpp
+// (-DAI_PROF); the sketch build never sees them. Reset by the harness
+// around each aiSelectMove call.
+uint64_t aiNodeCount;  // aiMinimax nodes expanded (incl. depth-1 leaves)
+uint64_t aiEvalCount;  // aiEvaluate calls (leaf scores)
+uint64_t aiApplyCount; // applyMove simulations inside the search
+#endif
+
 Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 // Root move scores for aiSearch's debut top-pick selection.
@@ -253,6 +262,9 @@ static int16_t evalValueAt(uint8_t d) {
 // AI Level 4 evaluation: caps close to the opponent's bottle are worth more;
 // adjacency to the target bottle is a large bonus. Sign follows rootColor.
 int16_t aiEvaluate(const GameState &gs, Piece rootColor) {
+#ifdef AI_PROF
+    ++aiEvalCount;
+#endif
     int16_t score = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
@@ -289,6 +301,9 @@ static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
                   uint8_t rootDepth, const AIConfig &cfg) {
+#ifdef AI_PROF
+    ++aiNodeCount;
+#endif
     if (depth == 0)
         return aiLeafScore(board, rootColor, cfg);
     // ply number of the moves made at this node (the root move was ply 1)
@@ -376,6 +391,9 @@ bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
 }
 
 void applyMove(const GameState &gs, const Move &m, GameState &newState) {
+#ifdef AI_PROF
+    ++aiApplyCount;
+#endif
     newState = gs;
     // the mover has now made its first move (debut detection for the AI)
     if (gs.curIsP1)
