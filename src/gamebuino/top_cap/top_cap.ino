@@ -603,6 +603,23 @@ void enterSetup() {
     aiAnimActive = false;
 }
 
+// Start a new game with the current setup selections (settings screen
+// BTN_A, or the title menu's Play).
+void startGame() {
+    players[0].level =
+        p0Sel == 0 ? AI_Level::Human : static_cast<AI_Level>(p0Sel);
+    players[1].level = static_cast<AI_Level>(p1Sel + 1);
+    startPosition = posSel;
+    saveSettings();
+    applySpeed();
+    // a new match resets the win counts
+    players[0].games_won = 0;
+    players[1].games_won = 0;
+    players[0].games_total = 0;
+    players[1].games_total = 0;
+    initGame(startPosition);
+}
+
 void handleSetup() {
     if (gb.buttons.pressed(BTN_UP)) {
         setupRow = (setupRow + 3) % 4;
@@ -613,18 +630,7 @@ void handleSetup() {
     } else if (gb.buttons.pressed(BTN_RIGHT)) {
         adjustSetupSel(1);
     } else if (gb.buttons.pressed(BTN_A)) {
-        players[0].level =
-            p0Sel == 0 ? AI_Level::Human : static_cast<AI_Level>(p0Sel);
-        players[1].level = static_cast<AI_Level>(p1Sel + 1);
-        startPosition = posSel;
-        saveSettings();
-        applySpeed();
-        // a new match from the setup screen resets the win counts
-        players[0].games_won = 0;
-        players[1].games_won = 0;
-        players[0].games_total = 0;
-        players[1].games_total = 0;
-        initGame(startPosition);
+        startGame();
     }
 }
 
@@ -754,7 +760,8 @@ askAgain:
     case -1:
         goto start;
     case 0:
-        // init game
+        // Play: start a new game with the loaded settings
+        startGame();
         break;
     case 1:
         phase = Phase::Setup;
