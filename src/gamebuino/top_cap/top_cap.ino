@@ -221,6 +221,7 @@ void advanceTurn() {
         players[0].games_total++;
         players[1].games_total++;
         phase = Phase::GameOver;
+        playSoundVictory();
     } else if (isAi(curPlayer(gameState))) {
         phase = Phase::AiTurn;
         aiDelay = aiDelayMax;
@@ -414,6 +415,7 @@ void startSlide(const Move &m, const GameState &newState) {
     slideState = newState;
     slideFrame = 0;
     slideActive = true;
+    playSoundA();
 }
 
 // Handle one button press, shared by human input and the AI move animation.
@@ -819,4 +821,16 @@ void showTitle() {
     gb.titleScreen(F(""), title);
     gb.battery.show = false;
     runStartMenu();
+}
+
+void playSoundA() {
+    gb.sound.playPattern(patternA, 0);
+}
+
+void playSoundB() {
+    gb.sound.playPattern(patternB, 0);
+}
+
+void playSoundVictory() {
+    gb.sound.playPattern(patternVictory, 0);
 }
