@@ -1,4 +1,5 @@
 #include "core.h"
+#include <EEPROM.h>
 #include <Gamebuino.h>
 
 const uint8_t BOARD_X = 18;
@@ -114,6 +115,37 @@ uint8_t aiKeyInterval;       // frames between AI animation key presses
 uint8_t slideFrames;         // frames of the piece slide animation
 uint8_t overlayPeriodFrames; // game-over winner-text blink half-period
 
+// Settings persisted in EEPROM: one byte per setup row, written when
+// leaving the settings screen (handleSetup, BTN_A) and read at boot.
+// The Gamebuino library does not use EEPROM, so the whole space is free.
+#define EEPROM_ADDR_P0SEL 0
+#define EEPROM_ADDR_P1SEL 1
+#define EEPROM_ADDR_POSSEL 2
+#define EEPROM_ADDR_SPEEDSEL 3
+
+// Read the setup selections from EEPROM, falling back to the defaults
+// (and clamping to valid ranges) for unwritten or out-of-range bytes.
+void loadSettings() {
+    uint8_t v;
+    v = EEPROM.read(EEPROM_ADDR_P0SEL);
+    p0Sel = (v < NUM_CHOICES(p0Choices)) ? v : 0;
+    v = EEPROM.read(EEPROM_ADDR_P1SEL);
+    p1Sel = (v < NUM_CHOICES(p1Choices)) ? v : 3;
+    v = EEPROM.read(EEPROM_ADDR_POSSEL);
+    posSel = (v < startPosCount) ? v : 0;
+    v = EEPROM.read(EEPROM_ADDR_SPEEDSEL);
+    speedSel = (v < NUM_CHOICES(speedChoices)) ? v : 0;
+}
+
+// Persist the setup selections; update() writes only on change, sparing
+// the EEPROM from needless cycles.
+void saveSettings() {
+    EEPROM.update(EEPROM_ADDR_P0SEL, p0Sel);
+    EEPROM.update(EEPROM_ADDR_P1SEL, p1Sel);
+    EEPROM.update(EEPROM_ADDR_POSSEL, posSel);
+    EEPROM.update(EEPROM_ADDR_SPEEDSEL, speedSel);
+}
+
 void applySpeed() {
     const uint8_t m = SPEED_MULT[speedSel];
     aiDelayMax = (uint8_t)((AI_DELAY_FRAMES * m) / 8);
@@ -141,6 +173,7 @@ uint8_t slideFrame = 0;
 
 void setup() {
     gb.begin();
+    loadSettings();
     applySpeed();
     showTitle();
     srand(gb.frameCount);
@@ -584,6 +617,7 @@ void handleSetup() {
             p0Sel == 0 ? AI_Level::Human : static_cast<AI_Level>(p0Sel);
         players[1].level = static_cast<AI_Level>(p1Sel + 1);
         startPosition = posSel;
+        saveSettings();
         applySpeed();
         // a new match from the setup screen resets the win counts
         players[0].games_won = 0;
