@@ -70,14 +70,17 @@ const uint8_t AI_MAX_DEPTH = 4;
 // move instead of the searched choice; `debutPick` is the number of
 // best-scoring moves a player's first move is chosen from (1 = always the
 // best), used to keep strong-level openers varied.
-struct aiConfig {
+struct AIConfig {
     uint8_t depth;
     uint8_t beam;
     int16_t noise;
     uint8_t blunderPct;
     uint8_t debutPick;
 };
-extern const aiConfig aiConfigs[4]; // indexed by AI_Level - 1 (L1..L4)
+extern const AIConfig aiConfigs[4]; // indexed by AI_Level - 1 (L1..L4)
+// Read one aiConfigs entry; the table lives in flash (PROGMEM) on AVR, so
+// sketch code must not index it directly.
+AIConfig aiConfigAt(uint8_t index);
 
 // player and distance pack 4 bits each (Piece <= 4, adjacent-cap count
 // <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 73 B.
@@ -171,7 +174,7 @@ Move aiRandom(const GameState &gs);
 int16_t aiEvaluate(const GameState &gs, Piece rootColor);
 // Root search for one AI turn: blunder check, then minimax over the legal
 // moves. Returns the chosen move without applying it.
-Move aiSearch(const GameState &gs, const aiConfig &cfg);
+Move aiSearch(const GameState &gs, const AIConfig &cfg);
 // Minimax node: `rootDepth` is the total plies searched (for ply numbering
 // and move-list slots); `cfg` carries the beam width and leaf noise. At
 // depth 1 the children are scored directly (aiLeafScore) instead of
@@ -179,6 +182,6 @@ Move aiSearch(const GameState &gs, const aiConfig &cfg);
 // off the stack at the deepest point of an L4 search.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
-                  uint8_t rootDepth, const aiConfig &cfg);
+                  uint8_t rootDepth, const AIConfig &cfg);
 
 #endif // TOP_CAP_CORE_H

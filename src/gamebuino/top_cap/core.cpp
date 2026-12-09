@@ -3,9 +3,9 @@
 
 #if defined(__AVR__)
 #include <avr/pgmspace.h>
-#define POS_PROGMEM PROGMEM
+#define DATA_PROGMEM PROGMEM
 #else
-#define POS_PROGMEM
+#define DATA_PROGMEM
 #endif
 
 Player players[2];
@@ -26,7 +26,7 @@ static int16_t aiRootScores[4 * 8];
 
 // clang-format off
 
-static const uint8_t startPos[] POS_PROGMEM = {
+static const uint8_t startPos[] DATA_PROGMEM = {
     /* #00: */ 0x02, 0x13, 0x24, 0x35,
     /* #01: */ 0x04, 0x14, 0x24, 0x34,
     /* #02: */ 0x04, 0x14, 0x43, 0x53,
@@ -102,19 +102,36 @@ bool isAi(Piece player) {
 // candidates per minimizing node (0 = all), noise = leaf-eval jitter
 // amplitude in 1/16-point units, blunderPct = percent chance of a uniformly
 // random legal move, debutPick = best-scoring moves to choose a player's
-// first move from (1 = always the best).
-const aiConfig aiConfigs[4] = {
+// first move from (1 = always the best). Lives in flash on AVR (PROGMEM),
+// read only via aiConfigAt().
+const AIConfig aiConfigs[4] DATA_PROGMEM = {
     {2, 0, 20, 50, 1}, // L1: 2-ply lookahead, big noise, frequent blunders
     {2, 0, 10, 25, 4}, // L2: sees the opponent's best reply, occasional blunder
     {3, 6, 4, 10, 4},  // L3: 3-ply search, narrow beam, rare blunder
     {4, 6, 4, 5, 4},   // L4: full strength, occasional slips
 };
 
+// Read one aiConfigs entry (flash on AVR, plain RAM on the host).
+AIConfig aiConfigAt(uint8_t index) {
+    const AIConfig *p = &aiConfigs[index];
+    AIConfig cfg;
+#if defined(__AVR__)
+    cfg.depth = pgm_read_byte(&p->depth);
+    cfg.beam = pgm_read_byte(&p->beam);
+    cfg.noise = (int16_t)pgm_read_word(&p->noise);
+    cfg.blunderPct = pgm_read_byte(&p->blunderPct);
+    cfg.debutPick = pgm_read_byte(&p->debutPick);
+#else
+    cfg = *p;
+#endif
+    return cfg;
+}
+
 Move aiSelectMove(const GameState &gs) {
     const AI_Level level = players[curPlayer(gs) == Piece::P0 ? 0 : 1].level;
     if (level == AI_Level::Human)
         return validMoves[0];
-    return aiSearch(gs, aiConfigs[static_cast<int>(level) - 1]);
+    return aiSearch(gs, aiConfigAt(static_cast<int>(level) - 1));
 }
 
 // Target bottle of the given player: P0 heads for Bottle1 (top-right),
@@ -155,7 +172,7 @@ Move aiRandom(const GameState &gs) {
 // moves are tied for the choice and one is picked uniformly at random, so
 // strong levels don't open every game the same way; root alpha-beta
 // pruning is skipped there because all scores must be exact.
-Move aiSearch(const GameState &gs, const aiConfig &cfg) {
+Move aiSearch(const GameState &gs, const AIConfig &cfg) {
     if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct)
         return validMoves[rand() % validMoveCount];
     const Piece rootColor = curPlayer(gs);
@@ -222,8 +239,8 @@ Move aiSearch(const GameState &gs, const aiConfig &cfg) {
 // distance d to the target bottle (d <= BOARD_SIZE - 1 = 5): round(10/(d+1))
 // plus the 50-point (800/16) adjacency bonus when d == 1. Lives in flash on
 // AVR; read through EVAL_VALUE_AT below.
-static const int16_t EVAL_VALUE[BOARD_SIZE] POS_PROGMEM = {160, 880, 53,
-                                                           40,  32,  27};
+static const int16_t EVAL_VALUE[BOARD_SIZE] DATA_PROGMEM = {160, 880, 53,
+                                                            40,  32,  27};
 
 static int16_t evalValueAt(uint8_t d) {
 #if defined(__AVR__)
@@ -255,7 +272,7 @@ int16_t aiEvaluate(const GameState &gs, Piece rootColor) {
 
 // Leaf evaluation with the configured random jitter (1/16-point units).
 static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
-                           const aiConfig &cfg) {
+                           const AIConfig &cfg) {
     int16_t score = aiEvaluate(gs, rootColor);
     if (cfg.noise > 0)
         score += (int16_t)(rand() % (2 * (int)cfg.noise + 1)) - cfg.noise;
@@ -271,7 +288,7 @@ static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
 // at the deepest point of the recursion.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
-                  uint8_t rootDepth, const aiConfig &cfg) {
+                  uint8_t rootDepth, const AIConfig &cfg) {
     if (depth == 0)
         return aiLeafScore(board, rootColor, cfg);
     // ply number of the moves made at this node (the root move was ply 1)

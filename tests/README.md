@@ -18,7 +18,7 @@ is compiled directly by these tests — the same code the sketch runs.
   equally fast forced win (position observed in a real game).
 - `ai_legal.cpp` — regression: every `aiSelectMove` result must be a legal
   move of the current player (catches the `aiMinimax1` global-list bug).
-- `ai_params.cpp` — verifies every `aiConfig` knob (depth, beam, noise,
+- `ai_params.cpp` — verifies every `AIConfig` knob (depth, beam, noise,
   blunderPct) changes AI play, that the zero-noise/zero-blunder configs are
   deterministic, and that `aiSelectMove` dispatches through `aiConfigs`.
 - `ai_debut.cpp` — diagnostic tool (not a regression test): per start
@@ -64,7 +64,7 @@ The game itself has no turn limit.
 
 ## Known results (500 games per line unless noted)
 
-All four levels share one minimax engine, tuned by `aiConfig` (see
+All four levels share one minimax engine, tuned by `AIConfig` (see
 `doc/strategy.md`); the ladder below is the resulting strength ramp.
 Rows read "A vs B" with A as P0 (first player) — `run.sh` plays every
 pairing in both seats; the result column is the first player's win rate.

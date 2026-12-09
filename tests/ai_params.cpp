@@ -1,4 +1,4 @@
-// Parameter tests: every aiConfig knob (depth, beam, noise, blunderPct) must
+// Parameter tests: every AIConfig knob (depth, beam, noise, blunderPct) must
 // demonstrably change AI play, and aiSelectMove must dispatch through the
 // aiConfigs table. All comparisons use fixed srand seeds, so the tests are
 // deterministic.
@@ -25,7 +25,7 @@ static bool sameMove(const Move &a, const Move &b) {
 // the same position. Returns the number of distinct (src,dst) pairs seen.
 // aiSearch consumes the validMoves globals, which applyMove clobbers, so
 // refresh them before every call.
-static uint8_t distinctMoves(GameState &gs, const aiConfig &cfg, int trials) {
+static uint8_t distinctMoves(GameState &gs, const AIConfig &cfg, int trials) {
     Move seen[32];
     uint8_t n = 0;
     for (int t = 0; t < trials; ++t) {
@@ -57,7 +57,7 @@ static void playRandom(const GameState &src, GameState &dst, int plies) {
 
 int main() {
     // --- 1. the config table itself -------------------------------------
-    const aiConfig expected[4] = {
+    const AIConfig expected[4] = {
         {2, 0, 20, 50}, // L1
         {2, 0, 10, 25}, // L2
         {3, 6, 4, 10},  // L3
@@ -79,8 +79,8 @@ int main() {
     CHECK(validMoveCount >= 4, "test position needs several legal moves");
 
     // --- 2. blunderPct ---------------------------------------------------
-    const aiConfig noBlunder = {1, 0, 0, 0};
-    const aiConfig alwaysBlunder = {1, 0, 0, 100};
+    const AIConfig noBlunder = {1, 0, 0, 0};
+    const AIConfig alwaysBlunder = {1, 0, 0, 100};
     // blunder 0: fully deterministic, same move for every seed
     {
         updateValidMoves(gs);
@@ -101,8 +101,8 @@ int main() {
 
     // --- 3. noise ---------------------------------------------------------
     // noise 0: deterministic; big noise: leaf-eval jitter flips choices
-    const aiConfig noNoise = {1, 0, 0, 0};
-    const aiConfig noisy = {1, 0, 2000, 0};
+    const AIConfig noNoise = {1, 0, 0, 0};
+    const AIConfig noisy = {1, 0, 2000, 0};
     CHECK(distinctMoves(gs, noNoise, 50) == 1, "noise=0 must be deterministic");
     CHECK(distinctMoves(gs, noisy, 100) >= 2, "noise must vary the move");
 
@@ -124,10 +124,10 @@ int main() {
                     continue;
                 srand(plies * 7 + pos);
                 updateValidMoves(mid);
-                Move m1 = aiSearch(mid, (aiConfig){1, 0, 0, 0});
+                Move m1 = aiSearch(mid, (AIConfig){1, 0, 0, 0});
                 srand(plies * 7 + pos);
                 updateValidMoves(mid);
-                Move m2 = aiSearch(mid, (aiConfig){2, 0, 0, 0});
+                Move m2 = aiSearch(mid, (AIConfig){2, 0, 0, 0});
                 if (!sameMove(m1, m2))
                     depthDiffers = true;
             }
@@ -153,10 +153,10 @@ int main() {
                     continue;
                 srand(plies * 13 + pos);
                 updateValidMoves(mid);
-                Move mB = aiSearch(mid, (aiConfig){3, 1, 0, 0});
+                Move mB = aiSearch(mid, (AIConfig){3, 1, 0, 0});
                 srand(plies * 13 + pos);
                 updateValidMoves(mid);
-                Move mF = aiSearch(mid, (aiConfig){3, 0, 0, 0});
+                Move mF = aiSearch(mid, (AIConfig){3, 0, 0, 0});
                 if (!sameMove(mB, mF))
                     beamDiffers = true;
             }
@@ -182,6 +182,6 @@ int main() {
     }
 
     if (failures == 0)
-        printf("ai_params: ok — all aiConfig knobs verified\n");
+        printf("ai_params: ok — all AIConfig knobs verified\n");
     return failures != 0;
 }

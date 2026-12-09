@@ -16,7 +16,7 @@ globals, the L4 search keeps per-level snapshots in `aiMoveLists`.
 The AI dispatcher is `aiSelectMove(const GameState &gs)`: it looks up the
 mover's level in the `aiConfigs` table and runs the shared minimax engine
 (`aiSearch`). Every level searches — the levels differ only in their
-`aiConfig` parameters (see [One engine, four configs](#one-engine-four-configs)).
+`AIConfig` parameters (see [One engine, four configs](#one-engine-four-configs)).
 It is invoked from `handleAiTurn()` once the `Phase::AiTurn` state machine
 waits out `aiDelay` frames, and the chosen move is applied via
 `applyMove(gs, move, newState)`.
