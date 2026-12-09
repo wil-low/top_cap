@@ -100,7 +100,7 @@ static void printDiagram(const GameState &gs) {
 
 int main() {
     // De-dup set: the start layouts already in core.cpp.
-    const int KNOWN_LAYOUTS = 10;
+    const int KNOWN_LAYOUTS = 16; // start layouts already in core.cpp
     uint8_t known[KNOWN_LAYOUTS][4][2];
     for (int i = 0; i < KNOWN_LAYOUTS; ++i)
         existingCells(i, known[i]);
@@ -190,7 +190,7 @@ int main() {
                            found, movesP0, minDistToBottle(gs, Piece::P0),
                            minDistToBottle(gs, Piece::P1));
                     printDiagram(gs);
-                    printf("    /* P0: */");
+                    printf("    /* #NN = P0: */");
                     for (int i = 0; i < 4; ++i)
                         printf(" 0x%02X,",
                                (cand.cells[i][0] << 4) | cand.cells[i][1]);
