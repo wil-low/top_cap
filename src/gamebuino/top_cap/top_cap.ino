@@ -696,9 +696,6 @@ void drawSetup() {
     drawPositionPreview(gb.display.cursorX + 2, 24, posSel);
     drawSetupRow(33, setupRow == 3, F("SPEED   "), speedChoices,
                  NUM_CHOICES(speedChoices), speedSel, 8);
-    gb.display.cursorX = (LCDWIDTH - 6 * gb.display.fontWidth) / 2;
-    gb.display.cursorY = 41;
-    gb.display.print(F("\25 BACK"));
 }
 
 void adjustDirSel() {
