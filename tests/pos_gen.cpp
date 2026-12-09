@@ -189,7 +189,8 @@ int main() {
                            found, movesP0, minDistToBottle(gs, Piece::P0),
                            minDistToBottle(gs, Piece::P1));
                     printDiagram(gs);
-                    printf("    const uint8_t posN[] = {/* P0: */");
+                    printf("    static const uint8_t posN[] POS_PROGMEM = "
+                           "{/* P0: */");
                     for (int i = 0; i < 4; ++i)
                         printf(" %u, %u,", cand.cells[i][0], cand.cells[i][1]);
                     printf("\n");

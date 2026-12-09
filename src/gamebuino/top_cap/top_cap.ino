@@ -263,14 +263,15 @@ void drawBoard() {
 // 3x2 level badge rows (bit 0..2 = left..right pixel), indexed [row][level]
 // with level 0 = Human (X.X over both rows). AI badges have a black pixel
 // count equal to the level number (L1 = 1 pixel ... L4 = 4 pixels).
-static const uint8_t LEVEL_BADGE[2][5] = {{5, 0, 0, 2, 2}, {5, 2, 5, 5, 7}};
+static const uint8_t LEVEL_BADGE[2][5] PROGMEM = {{5, 0, 0, 2, 2},
+                                                  {5, 2, 5, 5, 7}};
 
 // Draw a 3x2 level badge at (x, y).
 void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
     const uint8_t col = static_cast<uint8_t>(level);
     for (uint8_t row = 0; row < 2; ++row)
         for (uint8_t bit = 0; bit < 3; ++bit)
-            if (LEVEL_BADGE[row][col] & (1 << bit))
+            if (pgm_read_byte(&LEVEL_BADGE[row][col]) & (1 << bit))
                 gb.display.drawPixel(x + bit, y + row);
 }
 
@@ -586,9 +587,9 @@ void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
 void drawPositionPreview(uint8_t x, uint8_t y, uint8_t posIndex) {
     gb.display.setColor(BLACK);
     gb.display.drawRect(x, y, BOARD_SIZE + 2, BOARD_SIZE + 2);
-    const uint8_t *p = getStartPosition(posIndex);
     for (uint8_t i = 0; i < 8; ++i)
-        gb.display.drawPixel(x + 1 + p[2 * i], y + 1 + p[2 * i + 1]);
+        gb.display.drawPixel(x + 1 + getStartPositionByte(posIndex, 2 * i),
+                             y + 1 + getStartPositionByte(posIndex, 2 * i + 1));
 }
 
 void drawSetup() {

@@ -58,8 +58,8 @@ inline int16_t winScore(bool capture, uint8_t ply, bool rootWins) {
 }
 // Maximum search depth across all levels (L4 searches 4 plies). aiMoveLists
 // is sized for this. Fits in 2 KB SRAM only because GameState is a lean
-// 75-byte clone (players/validMoves live outside it) and Move packs to 2
-// bytes.
+// 75-byte clone (players/validMoves live outside it), Move packs to 2 bytes
+// and the start-layout tables live in flash (PROGMEM).
 const uint8_t AI_MAX_DEPTH = 4;
 
 // Per-level AI tuning (see doc/strategy.md). `depth` is the number of plies
@@ -127,8 +127,10 @@ extern Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 // Board setup and move engine.
 void initBoard(GameState &gs, uint8_t posIndex);
-// Piece coordinates (x, y pairs, P0 first then P1) of a start layout.
-const uint8_t *getStartPosition(uint8_t posIndex);
+// Byte i of the piece coordinates (x, y pairs, P0 first then P1) of a start
+// layout. The tables live in flash on AVR, so they are read through this
+// accessor (which also works unchanged on the host); i runs 0..15.
+uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index);
 bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
             uint8_t &outX, uint8_t &outY);
 bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player);
@@ -150,7 +152,10 @@ int16_t aiEvaluate(const GameState &gs, Piece rootColor);
 // moves. Returns the chosen move without applying it.
 Move aiSearch(const GameState &gs, const aiConfig &cfg);
 // Minimax node: `rootDepth` is the total plies searched (for ply numbering
-// and move-list slots); `cfg` carries the beam width and leaf noise.
+// and move-list slots); `cfg` carries the beam width and leaf noise. At
+// depth 1 the children are scored directly (aiLeafScore) instead of
+// recursing into depth 0, which keeps one full 75-byte-clone search frame
+// off the stack at the deepest point of an L4 search.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
                   uint8_t rootDepth, const aiConfig &cfg);

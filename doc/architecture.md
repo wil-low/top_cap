@@ -53,9 +53,9 @@ Board coordinates are `(x, y)` with the board drawn at `BOARD_X, BOARD_Y`
 with `CELL_SIZE`-px cells. Fixed corners: `Bottle0` at `(0, BOARD_SIZE-1)`,
 `Bottle1` at `(BOARD_SIZE-1, 0)`.
 
-Ten start layouts (`pos0`–`pos9` in `core.cpp`, indexed by
-`startPosition`); the first implement the setup variants from rules.md, the
-rest are alternates.
+Ten start layouts (`pos0`–`pos9` in `core.cpp`, in PROGMEM and read through
+`getStartPositionByte`, indexed by `startPosition`); the first implement the
+setup variants from rules.md, the rest are alternates.
 
 ## State Machine
 
@@ -133,14 +133,19 @@ parameters and algorithms:
   keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is the root;
   deeper minimax levels use levels 1..3).
 
-RAM budget: globals use ~1.5 KB of the ATmega328's 2 KB (the debut
-root-score buffer `aiRootScores` is a static global for exactly this
-reason — no stack pressure). The worst-case L4 stack chain
-(`handleAiTurn` → `aiSearch` → 3×`aiMinimax` → `aiEvaluate`) uses ~560 B,
-leaving only ~100 B of headroom — keep UI strings in PROGMEM
-(`F(...)`; moving them there freed ~100 B). A depth-4 search that overflows
-the stack corrupts game state and freezes the AI turn (observed as L4
-hanging on its turn in L3-vs-L4 games).
+RAM budget: globals use ~1.3 KB of the ATmega328's 2 KB, leaving ~730 B for
+the stack. Read-only tables (start layouts `pos0`–`pos9`/`startPos`,
+`EVAL_VALUE`, `LEVEL_BADGE`) live in flash via PROGMEM; the debut root-score
+buffer `aiRootScores` is a static global for the same reason — no stack
+pressure. The worst-case L4 stack chain (`main` → `aiSearch` → 3×
+`aiMinimax` → `aiLeafScore` + `rand`) uses ~460 B: `aiMinimax` scores
+children at depth 1 directly via `aiLeafScore` instead of recursing into
+depth 0, which keeps one ~108 B search frame (each frame carries a 75-byte
+`GameState` clone) off the deepest point of the recursion. A depth-4 search
+that overflows the stack corrupts game state and freezes the AI turn (this
+was observed as L4-vs-L4 stack corruption before the flash tables and the
+leaf-scoring change freed the headroom) — keep new read-only tables in
+PROGMEM and UI strings in `F(...)`.
 
 `handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, then
 animates the move as human input: a script of button presses (cursor walk

@@ -1,6 +1,13 @@
 #include "core.h"
 #include <stdlib.h>
 
+#if defined(__AVR__)
+#include <avr/pgmspace.h>
+#define POS_PROGMEM PROGMEM
+#else
+#define POS_PROGMEM
+#endif
+
 Player players[2];
 Move validMoves[4 * 8];
 uint8_t validMoveCount;
@@ -10,32 +17,52 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 // Root move scores for aiSearch's debut top-pick selection.
 static int16_t aiRootScores[4 * 8];
 
-const uint8_t pos0[] = {/* P0: */ 0, 2, 1, 3, 2, 4, 3, 5,
-                        /* P1: */ 2, 0, 3, 1, 4, 2, 5, 3};
-const uint8_t pos1[] = {/* P0: */ 0, 4, 1, 4, 2, 4, 3, 4,
-                        /* P1: */ 2, 1, 3, 1, 4, 1, 5, 1};
-const uint8_t pos2[] = {/* P0: */ 0, 4, 1, 4, 4, 3, 5, 3,
-                        /* P1: */ 0, 2, 1, 2, 4, 1, 5, 1};
-const uint8_t pos3[] = {/* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
-                        /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
-const uint8_t pos4[] = {/* P0: */ 1, 2, 1, 3, 2, 4, 2, 5,
-                        /* P1: */ 3, 0, 3, 1, 4, 2, 4, 3};
-const uint8_t pos5[] = {/* P0: */ 0, 1, 0, 2, 0, 3, 1, 4,
-                        /* P1: */ 4, 1, 5, 2, 5, 3, 5, 4};
-const uint8_t pos6[] = {/* P0: */ 0, 2, 0, 3, 2, 5, 3, 5,
-                        /* P1: */ 2, 0, 3, 0, 5, 2, 5, 3};
-const uint8_t pos7[] = {/* P0: */ 0, 2, 1, 2, 1, 5, 2, 5,
-                        /* P1: */ 3, 0, 4, 0, 4, 3, 5, 3};
-const uint8_t pos8[] = {/* P0: */ 0, 1, 1, 2, 2, 4, 3, 5,
-                        /* P1: */ 5, 4, 4, 3, 3, 1, 2, 0};
-const uint8_t pos9[] = {/* P0: */ 1, 0, 1, 2, 1, 3, 3, 5,
-                        /* P1: */ 4, 5, 4, 3, 4, 2, 2, 0};
-const uint8_t *startPos[] = {pos0, pos1, pos2, pos3, pos4,
-                             pos5, pos6, pos7, pos8, pos9};
+// Start-layout piece tables live in flash on AVR (PROGMEM): 180 bytes of
+// RAM freed for the AI search stack. Read them only via
+// getStartPositionByte().
+static const uint8_t pos0[] POS_PROGMEM = {
+    /* P0: */ 0, 2, 1, 3, 2, 4, 3, 5,
+    /* P1: */ 2, 0, 3, 1, 4, 2, 5, 3};
+static const uint8_t pos1[] POS_PROGMEM = {
+    /* P0: */ 0, 4, 1, 4, 2, 4, 3, 4,
+    /* P1: */ 2, 1, 3, 1, 4, 1, 5, 1};
+static const uint8_t pos2[] POS_PROGMEM = {
+    /* P0: */ 0, 4, 1, 4, 4, 3, 5, 3,
+    /* P1: */ 0, 2, 1, 2, 4, 1, 5, 1};
+static const uint8_t pos3[] POS_PROGMEM = {
+    /* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
+    /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
+static const uint8_t pos4[] POS_PROGMEM = {
+    /* P0: */ 1, 2, 1, 3, 2, 4, 2, 5,
+    /* P1: */ 3, 0, 3, 1, 4, 2, 4, 3};
+static const uint8_t pos5[] POS_PROGMEM = {
+    /* P0: */ 0, 1, 0, 2, 0, 3, 1, 4,
+    /* P1: */ 4, 1, 5, 2, 5, 3, 5, 4};
+static const uint8_t pos6[] POS_PROGMEM = {
+    /* P0: */ 0, 2, 0, 3, 2, 5, 3, 5,
+    /* P1: */ 2, 0, 3, 0, 5, 2, 5, 3};
+static const uint8_t pos7[] POS_PROGMEM = {
+    /* P0: */ 0, 2, 1, 2, 1, 5, 2, 5,
+    /* P1: */ 3, 0, 4, 0, 4, 3, 5, 3};
+static const uint8_t pos8[] POS_PROGMEM = {
+    /* P0: */ 0, 1, 1, 2, 2, 4, 3, 5,
+    /* P1: */ 5, 4, 4, 3, 3, 1, 2, 0};
+static const uint8_t pos9[] POS_PROGMEM = {
+    /* P0: */ 1, 0, 1, 2, 1, 3, 3, 5,
+    /* P1: */ 4, 5, 4, 3, 4, 2, 2, 0};
+static const uint8_t *const startPos[] POS_PROGMEM = {
+    pos0, pos1, pos2, pos3, pos4, pos5, pos6, pos7, pos8, pos9};
 
-// Piece coordinates (x, y pairs, P0 first then P1) of a start layout.
-const uint8_t *getStartPosition(uint8_t posIndex) {
-    return startPos[posIndex];
+// Byte i of the piece coordinates (x, y pairs, P0 first then P1) of a start
+// layout; pgm_read on AVR, plain access on the host.
+uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index) {
+#if defined(__AVR__)
+    const uint8_t *p =
+        (const uint8_t *)(uintptr_t)pgm_read_word(&startPos[posIndex]);
+    return pgm_read_byte(p + index);
+#else
+    return startPos[posIndex][index];
+#endif
 }
 
 // Reset the board and place bottles + pieces for the given start layout.
@@ -50,16 +77,15 @@ void initBoard(GameState &gs, uint8_t posIndex) {
     gs.board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
     gs.board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
 
-    const uint8_t *p = startPos[posIndex];
     uint8_t x, y;
     for (uint8_t i = 0; i < 4; ++i) {
-        x = *p++;
-        y = *p++;
+        x = getStartPositionByte(posIndex, 2 * i);
+        y = getStartPositionByte(posIndex, 2 * i + 1);
         gs.board[x][y].player = Piece::P0;
     }
     for (uint8_t i = 0; i < 4; ++i) {
-        x = *p++;
-        y = *p++;
+        x = getStartPositionByte(posIndex, 8 + 2 * i);
+        y = getStartPositionByte(posIndex, 8 + 2 * i + 1);
         gs.board[x][y].player = Piece::P1;
     }
 }
@@ -186,8 +212,18 @@ Move aiSearch(const GameState &gs, const aiConfig &cfg) {
 
 // Per-piece evaluation value in 1/16-point units, indexed by the Chebyshev
 // distance d to the target bottle (d <= BOARD_SIZE - 1 = 5): round(10/(d+1))
-// plus the 50-point (800/16) adjacency bonus when d == 1.
-static const int16_t EVAL_VALUE[BOARD_SIZE] = {160, 880, 53, 40, 32, 27};
+// plus the 50-point (800/16) adjacency bonus when d == 1. Lives in flash on
+// AVR; read through EVAL_VALUE_AT below.
+static const int16_t EVAL_VALUE[BOARD_SIZE] POS_PROGMEM = {160, 880, 53,
+                                                           40,  32,  27};
+
+static int16_t evalValueAt(uint8_t d) {
+#if defined(__AVR__)
+    return (int16_t)pgm_read_word(&EVAL_VALUE[d]);
+#else
+    return EVAL_VALUE[d];
+#endif
+}
 
 // AI Level 4 evaluation: caps close to the opponent's bottle are worth more;
 // adjacency to the target bottle is a large bonus. Sign follows rootColor.
@@ -202,25 +238,34 @@ int16_t aiEvaluate(const GameState &gs, Piece rootColor) {
             uint8_t d = (p == Piece::P0)
                             ? chebyshevDist(i, j, BOARD_SIZE - 1, 0)
                             : chebyshevDist(i, j, 0, BOARD_SIZE - 1);
-            int16_t value = EVAL_VALUE[d];
+            int16_t value = evalValueAt(d);
             score += (p == rootColor) ? value : -value;
         }
     }
     return score;
 }
 
+// Leaf evaluation with the configured random jitter (1/16-point units).
+static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
+                           const aiConfig &cfg) {
+    int16_t score = aiEvaluate(gs, rootColor);
+    if (cfg.noise > 0)
+        score += (int16_t)(rand() % (2 * (int)cfg.noise + 1)) - cfg.noise;
+    return score;
+}
+
 // Minimax node with alpha-beta pruning. `rootDepth` is the total plies
 // searched for this turn (ply numbering and move-list slots are relative to
 // it); called with depth rootDepth-1 after the root move has been applied.
+// At depth 1 the children are scored with aiLeafScore directly instead of
+// recursing into depth 0: each aiMinimax frame carries a 75-byte GameState
+// clone (~108 B of stack), and an L4 search must not spend one more frame
+// at the deepest point of the recursion.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
                   uint8_t rootDepth, const aiConfig &cfg) {
-    if (depth == 0) {
-        int16_t score = aiEvaluate(board, rootColor);
-        if (cfg.noise > 0)
-            score += (int16_t)(rand() % (2 * (int)cfg.noise + 1)) - cfg.noise;
-        return score;
-    }
+    if (depth == 0)
+        return aiLeafScore(board, rootColor, cfg);
     // ply number of the moves made at this node (the root move was ply 1)
     const uint8_t ply = rootDepth - depth + 1;
     if (validMoveCount == 0) {
@@ -263,8 +308,13 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                             cloned.winner == Piece::Bottle1);
             return winScore(capture, ply, board.curPlayer == rootColor);
         }
-        int16_t score = aiMinimax(cloned, depth - 1, !maximizing, alpha, beta,
-                                  rootColor, rootDepth, cfg);
+        int16_t score;
+        if (depth == 1)
+            // leaf: score the position directly, no extra search frame
+            score = aiLeafScore(cloned, rootColor, cfg);
+        else
+            score = aiMinimax(cloned, depth - 1, !maximizing, alpha, beta,
+                              rootColor, rootDepth, cfg);
         if (maximizing) {
             if (score > best)
                 best = score;
