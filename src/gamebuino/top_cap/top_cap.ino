@@ -559,13 +559,16 @@ void adjustSetupSel(int delta) {
 // Draw one setup row at y: a ">" cursor when active, and the choice list
 // with the current choice inverted.
 void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
-                  const char *choices, uint8_t count, uint8_t sel) {
-    // the "> " / "  " prefix provides the indent; all rows start at x = 0
-    gb.display.cursorX = 0;
+                  const char *choices, uint8_t count, uint8_t sel,
+                  uint8_t valueOffsetX) {
+    // single-glyph cursor (\20) at x = 2; valueOffsetX shifts the choice
+    // list right by that many pixels
+    gb.display.cursorX = 2;
     gb.display.cursorY = y;
-    gb.display.print(active ? F(" \20") : F("  "));
+    gb.display.print(active ? '\20' : ' ');
     gb.display.print(label);
     gb.display.print(F(": "));
+    gb.display.cursorX += valueOffsetX;
     for (uint8_t i = 0; i < count; ++i) {
         if (i == sel) {
             gb.display.fillRect(gb.display.cursorX - 1, y - 1,
@@ -594,23 +597,24 @@ void drawPositionPreview(uint8_t x, uint8_t y, uint8_t posIndex) {
 
 void drawSetup() {
     gb.display.setColor(BLACK);
-    gb.display.cursorX = (LCDWIDTH - 11 * gb.display.fontWidth) / 2;
+    gb.display.cursorX = (LCDWIDTH - 10 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 1;
     gb.display.print(F("GAME SETUP"));
     drawSetupRow(9, setupRow == 0, F("PLAYER 0"), p0Choices,
-                 NUM_CHOICES(p0Choices), p0Sel);
+                 NUM_CHOICES(p0Choices), p0Sel, 0);
     drawSetupRow(17, setupRow == 1, F("PLAYER 1"), p1Choices,
-                 NUM_CHOICES(p1Choices), p1Sel);
+                 NUM_CHOICES(p1Choices), p1Sel, 8);
     // POSITION row: only the current layout — its number and preview
-    gb.display.cursorX = 0;
+    gb.display.cursorX = 2;
     gb.display.cursorY = 25;
-    gb.display.print(setupRow == 2 ? F(" \20") : F("  "));
+    gb.display.print(setupRow == 2 ? '\20' : ' ');
     gb.display.print(F("POSITION: "));
+    gb.display.cursorX += 8;
     gb.display.print((char)('0' + posSel));
     drawPositionPreview(gb.display.cursorX + 2, 24, posSel);
     drawSetupRow(33, setupRow == 3, F("SPEED   "), speedChoices,
-                 NUM_CHOICES(speedChoices), speedSel);
-    gb.display.cursorX = (LCDWIDTH - 7 * gb.display.fontWidth) / 2;
+                 NUM_CHOICES(speedChoices), speedSel, 8);
+    gb.display.cursorX = (LCDWIDTH - 6 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 41;
     gb.display.print(F("\25 PLAY"));
 }
