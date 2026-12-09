@@ -58,7 +58,6 @@ uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 #define NUM_CHOICES(a) (sizeof(a) - 1)
 const char p0Choices[] PROGMEM = "H1234";
 const char p1Choices[] PROGMEM = "1234";
-const char posChoices[] PROGMEM = "0123456789";
 const char speedChoices[] PROGMEM = "1234";
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
@@ -541,7 +540,7 @@ void adjustSetupSel(int delta) {
         break;
     case 2:
         sel = &posSel;
-        maxSel = NUM_CHOICES(posChoices) - 1;
+        maxSel = startPosCount - 1;
         break;
     default:
         sel = &speedSel;

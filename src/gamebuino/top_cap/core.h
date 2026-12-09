@@ -143,6 +143,8 @@ extern uint8_t validMoveCount;
 extern Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 // Board setup and move engine.
+// Number of start layouts in core.cpp's startPos[] table.
+extern const uint8_t startPosCount;
 void initBoard(GameState &gs, uint8_t posIndex);
 // Byte i of the packed piece coordinates of a start layout: one byte per
 // piece, high nibble x, low nibble y; P0's four bytes first (0..3), then

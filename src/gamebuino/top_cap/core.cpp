@@ -37,6 +37,9 @@ static const uint8_t startPos[] POS_PROGMEM = {
     /* P0: */ 0x01, 0x12, 0x24, 0x35, /* P1: */ 0x54, 0x43, 0x31, 0x20,
     /* P0: */ 0x10, 0x12, 0x13, 0x35, /* P1: */ 0x45, 0x43, 0x42, 0x20};
 
+// Number of start layouts in the table above (the setup UI cycles these).
+const uint8_t startPosCount = sizeof(startPos) / 8;
+
 // clang-format on
 
 // Byte i of the packed piece coordinates of a start layout: one byte per
