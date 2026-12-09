@@ -213,6 +213,10 @@ void drawPiece(Piece player, uint8_t x, uint8_t y) {
 void drawBoard() {
     gb.display.setColor(BLACK);
 
+    gb.display.cursorX = 4;
+    gb.display.cursorY = 2;
+    drawPositionNumber();
+
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         gb.display.drawFastVLine(BOARD_X - 2, BOARD_Y + 1 + i * CELL_SIZE,
                                  CELL_SIZE - 2);
@@ -611,6 +615,12 @@ void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
     }
 }
 
+void drawPositionNumber() {
+    // Two-digit number (00..09) so the layout count can grow past 9.
+    gb.display.print((char)('0' + posSel / 10));
+    gb.display.print((char)('0' + posSel % 10));
+}
+
 // Draw the start-layout preview at (x, y): the 6x6 board with a 1 px
 // border (8x8 total), pieces as single black pixels, no bottles.
 void drawPositionPreview(uint8_t x, uint8_t y, uint8_t posIndex) {
@@ -637,9 +647,7 @@ void drawSetup() {
     gb.display.print(setupRow == 2 ? '\20' : ' ');
     gb.display.print(F("POSITION: "));
     gb.display.cursorX += 8;
-    // Two-digit number (00..09) so the layout count can grow past 9.
-    gb.display.print((char)('0' + posSel / 10));
-    gb.display.print((char)('0' + posSel % 10));
+    drawPositionNumber();
     drawPositionPreview(gb.display.cursorX + 2, 24, posSel);
     drawSetupRow(33, setupRow == 3, F("SPEED   "), speedChoices,
                  NUM_CHOICES(speedChoices), speedSel, 8);
