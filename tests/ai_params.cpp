@@ -73,7 +73,7 @@ int main() {
 
     GameState gs = GameState{};
     initBoard(gs, 1);
-    gs.curPlayer = Piece::P0; // initBoard leaves curPlayer/winner untouched
+    setCurPlayer(gs, Piece::P0); // initBoard leaves curPlayer/winner untouched
     gs.winner = Piece::None;
     updateValidMoves(gs);
     CHECK(validMoveCount >= 4, "test position needs several legal moves");
@@ -112,7 +112,7 @@ int main() {
         for (int pos = 0; pos < 4 && !depthDiffers; ++pos) {
             GameState base = GameState{};
             initBoard(base, (uint8_t)pos);
-            base.curPlayer = Piece::P0;
+            setCurPlayer(base, Piece::P0);
             base.winner = Piece::None;
             for (int plies = 0; plies < 8 && !depthDiffers; ++plies) {
                 GameState mid = base;
@@ -141,7 +141,7 @@ int main() {
         for (int pos = 0; pos < 4 && !beamDiffers; ++pos) {
             GameState base = GameState{};
             initBoard(base, (uint8_t)pos);
-            base.curPlayer = Piece::P0;
+            setCurPlayer(base, Piece::P0);
             base.winner = Piece::None;
             for (int plies = 0; plies < 8 && !beamDiffers; ++plies) {
                 GameState mid = base;
@@ -166,7 +166,7 @@ int main() {
 
     // --- 6. aiSelectMove dispatches through the table ---------------------
     {
-        gs.curPlayer = Piece::P1;
+        setCurPlayer(gs, Piece::P1);
         updateValidMoves(gs);
         for (int lv = 0; lv < 4; ++lv) {
             players[1].level = (AI_Level)(lv + 1);

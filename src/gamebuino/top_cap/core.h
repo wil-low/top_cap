@@ -58,7 +58,7 @@ inline int16_t winScore(bool capture, uint8_t ply, bool rootWins) {
 }
 // Maximum search depth across all levels (L4 searches 4 plies). aiMoveLists
 // is sized for this. Fits in 2 KB SRAM only because GameState is a lean
-// 75-byte clone (players/validMoves live outside it), Move packs to 2 bytes
+// 73-byte clone (players/validMoves live outside it), Move packs to 2 bytes
 // and the start-layout tables live in flash (PROGMEM).
 const uint8_t AI_MAX_DEPTH = 4;
 
@@ -80,7 +80,7 @@ struct aiConfig {
 extern const aiConfig aiConfigs[4]; // indexed by AI_Level - 1 (L1..L4)
 
 // player and distance pack 4 bits each (Piece <= 4, adjacent-cap count
-// <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 75 B.
+// <= 8); dir needs the full byte. Cell is 2 bytes, so GameState is 73 B.
 struct Cell {
     uint8_t player : 4;
     uint8_t distance : 4;
@@ -107,12 +107,28 @@ struct Move {
 };
 static_assert(BOARD_SIZE <= 16, "Move packs 4 bits per coordinate");
 
+// The board is 72 bytes; the turn/win/debut bookkeeping packs into one more
+// (73 B total) so AI search clones stay cheap. curPlayer is a 1-bit flag
+// (0 = P0, 1 = P1 — read/write it via curPlayer()/setCurPlayer()); winner
+// keeps its Piece values in 3 bits (None/P0/P1/Bottle0/Bottle1 — captures
+// must stay distinguishable from stalemate wins); p0Moved/p1Moved replace
+// the old moveCount, which only ever fed the AI's debut detection.
 struct GameState {
     Cell board[BOARD_SIZE][BOARD_SIZE];
-    Piece curPlayer;
-    Piece winner;
-    uint8_t moveCount; // plies applied since initBoard
+    uint8_t curIsP1 : 1; // whose turn it is (1 = P1)
+    uint8_t winner : 3;  // Piece: None/P0/P1/Bottle0/Bottle1
+    uint8_t p0Moved : 1; // P0 has made its first move
+    uint8_t p1Moved : 1; // P1 has made its first move
+    GameState() : curIsP1(0), winner(Piece::None), p0Moved(0), p1Moved(0) {}
 };
+
+// Piece-based accessors for the 1-bit curIsP1 flag.
+inline Piece curPlayer(const GameState &gs) {
+    return gs.curIsP1 ? Piece::P1 : Piece::P0;
+}
+inline void setCurPlayer(GameState &gs, Piece p) {
+    gs.curIsP1 = (p == Piece::P1) ? 1 : 0;
+}
 
 // Player slots and the precomputed move list for curPlayer live outside
 // GameState so AI search clones stay small (POD, 74 bytes).
@@ -154,7 +170,7 @@ Move aiSearch(const GameState &gs, const aiConfig &cfg);
 // Minimax node: `rootDepth` is the total plies searched (for ply numbering
 // and move-list slots); `cfg` carries the beam width and leaf noise. At
 // depth 1 the children are scored directly (aiLeafScore) instead of
-// recursing into depth 0, which keeps one full 75-byte-clone search frame
+// recursing into depth 0, which keeps one full 73-byte-clone search frame
 // off the stack at the deepest point of an L4 search.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,

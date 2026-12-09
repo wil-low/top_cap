@@ -31,7 +31,7 @@ struct Cand {
 // Collect the P0 piece cells of an existing start layout, for de-dup.
 static void existingCells(uint8_t posIndex, uint8_t out[4][2]) {
     GameState gs;
-    gs.curPlayer = Piece::P0;
+    setCurPlayer(gs, Piece::P0);
     gs.winner = Piece::None;
     initBoard(gs, posIndex);
     int n = 0;
@@ -63,7 +63,7 @@ static uint8_t minDistToBottle(const GameState &gs, Piece player) {
 // True when some valid move lands on the opponent's bottle (1-move win).
 static bool hasInstantCapture(const GameState &gs) {
     uint8_t bx, by;
-    targetBottle(gs.curPlayer, bx, by);
+    targetBottle(curPlayer(gs), bx, by);
     for (uint8_t i = 0; i < validMoveCount; ++i)
         if (validMoves[i].dstX == bx && validMoves[i].dstY == by)
             return true;
@@ -142,7 +142,7 @@ int main() {
                         continue;
 
                     GameState gs;
-                    gs.curPlayer = Piece::P0;
+                    setCurPlayer(gs, Piece::P0);
                     gs.winner = Piece::None;
                     for (uint8_t i = 0; i < BOARD_SIZE; ++i)
                         for (uint8_t j = 0; j < BOARD_SIZE; ++j)
@@ -162,7 +162,7 @@ int main() {
                         minDistToBottle(gs, Piece::P0) < MIN_DIST)
                         continue;
 
-                    gs.curPlayer = Piece::P1;
+                    setCurPlayer(gs, Piece::P1);
                     updateValidMoves(gs);
                     int movesP1 = validMoveCount;
                     if (movesP1 <= MIN_MOVES || hasInstantCapture(gs) ||

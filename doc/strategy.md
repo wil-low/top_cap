@@ -88,7 +88,7 @@ sorting.
 
 Note: `players`, `validMoves`/`validMoveCount` and the per-level move-list
 snapshots live outside `GameState` (see `doc/architecture.md`), and `Move`
-packs to 2 bytes, so the 110-byte state clones fit in the AVR's 2 KB SRAM at
+packs to 2 bytes, so the 73-byte state clones fit in the AVR's 2 KB SRAM at
 depth 4. The current player is read from `board.curPlayer` (no heuristic).
 
 ### Algorithm

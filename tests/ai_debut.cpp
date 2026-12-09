@@ -34,7 +34,7 @@ int main(int argc, char **argv) {
                 srand(pos * 100000 + g * 7 + level);
                 GameState gs;
                 gs = GameState{};
-                gs.curPlayer = Piece::P0;
+                setCurPlayer(gs, Piece::P0);
                 gs.winner = Piece::None;
                 players[0].id = Piece::P0;
                 players[0].level = static_cast<AI_Level>(level);

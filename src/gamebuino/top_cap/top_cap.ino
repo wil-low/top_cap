@@ -153,7 +153,7 @@ void initGame(uint8_t posIndex) {
     pSelX = 0;
     pSelY = 0;
     dirSel = 0;
-    gameState.curPlayer = Piece::P0;
+    setCurPlayer(gameState, Piece::P0);
     gameState.winner = Piece::None;
     validMoveCount = 0;
     gameOverFrames = 0;
@@ -163,7 +163,7 @@ void initGame(uint8_t posIndex) {
     players[0].id = Piece::P0;
     players[1].id = Piece::P1;
     aiDelay = 0;
-    phase = isAi(gameState.curPlayer) ? Phase::AiTurn : Phase::HumanTurn;
+    phase = isAi(curPlayer(gameState)) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
         aiDelay = aiDelayMax;
 
@@ -175,7 +175,7 @@ void initGame(uint8_t posIndex) {
 void advanceTurn() {
     if (gameState.winner != Piece::None) {
         phase = Phase::GameOver;
-    } else if (isAi(gameState.curPlayer)) {
+    } else if (isAi(curPlayer(gameState))) {
         phase = Phase::AiTurn;
         aiDelay = aiDelayMax;
     } else {
@@ -257,7 +257,7 @@ void drawBoard() {
         gb.display.setColor(BLACK); // the piece loop may have left GRAY set
         drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x, y);
     }
-    drawPieceSelection(gameState.curPlayer);
+    drawPieceSelection(curPlayer(gameState));
 }
 
 // 3x2 level badge rows (bit 0..2 = left..right pixel), indexed [row][level]

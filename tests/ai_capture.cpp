@@ -26,7 +26,7 @@ int main() {
     gs.board[4][2].player = Piece::P1;
     gs.board[2][3].player = Piece::P1;
 
-    gs.curPlayer = Piece::P1;
+    setCurPlayer(gs, Piece::P1);
     updateValidMoves(gs);
 
     bool hasCapture = false;

@@ -66,10 +66,11 @@ uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index) {
 }
 
 // Reset the board and place bottles + pieces for the given start layout.
-// Leaves curPlayer/winner untouched; resets moveCount. Callers clear
-// curPlayer/winner and then run updateValidMoves.
+// Leaves curPlayer/winner untouched; clears the p0Moved/p1Moved flags.
+// Callers clear curPlayer/winner and then run updateValidMoves.
 void initBoard(GameState &gs, uint8_t posIndex) {
-    gs.moveCount = 0;
+    gs.p0Moved = 0;
+    gs.p1Moved = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i)
         for (uint8_t j = 0; j < BOARD_SIZE; ++j)
             gs.board[i][j].player = Piece::None;
@@ -107,7 +108,7 @@ const aiConfig aiConfigs[4] = {
 };
 
 Move aiSelectMove(const GameState &gs) {
-    const AI_Level level = players[gs.curPlayer == Piece::P0 ? 0 : 1].level;
+    const AI_Level level = players[curPlayer(gs) == Piece::P0 ? 0 : 1].level;
     if (level == AI_Level::Human)
         return validMoves[0];
     return aiSearch(gs, aiConfigs[static_cast<int>(level) - 1]);
@@ -154,14 +155,18 @@ Move aiRandom(const GameState &gs) {
 Move aiSearch(const GameState &gs, const aiConfig &cfg) {
     if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct)
         return validMoves[rand() % validMoveCount];
-    const Piece rootColor = gs.curPlayer;
+    const Piece rootColor = curPlayer(gs);
     Move *moves = aiMoveLists[0];
     const uint8_t count = validMoveCount;
     for (uint8_t i = 0; i < count; ++i)
         moves[i] = validMoves[i];
-    // each side's first move: P0 moves on even ply numbers, P1 on odd
+    // debut = the side to move's first move of the game, at the natural
+    // point of strict alternation: P0's first move (neither side has
+    // moved yet) or P1's first move (exactly P0 has moved). Equivalent
+    // to the old moveCount == 0/1 check, including artificial states.
     const bool debut = cfg.debutPick > 1 &&
-                       gs.moveCount == (gs.curPlayer == Piece::P0 ? 0 : 1);
+                       (rootColor == Piece::P0 ? !(gs.p0Moved || gs.p1Moved)
+                                               : (gs.p0Moved && !gs.p1Moved));
     int16_t *scores = aiRootScores;
     Move bestMove = moves[0];
     int16_t bestScore = -AI_INF;
@@ -283,7 +288,7 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
     for (uint8_t i = 0; i < count; ++i)
         moves[i] = validMoves[i];
     uint8_t tx, ty;
-    targetBottle(board.curPlayer, tx, ty);
+    targetBottle(curPlayer(board), tx, ty);
     for (uint8_t i = 1; i < count; ++i) {
         Move m = moves[i];
         uint8_t d = chebyshevDist(m.dstX, m.dstY, tx, ty);
@@ -306,7 +311,7 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
             // the mover ended the game: capture or stalemate win
             bool capture = (cloned.winner == Piece::Bottle0 ||
                             cloned.winner == Piece::Bottle1);
-            return winScore(capture, ply, board.curPlayer == rootColor);
+            return winScore(capture, ply, curPlayer(board) == rootColor);
         }
         int16_t score;
         if (depth == 1)
@@ -335,7 +340,7 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
 bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
                uint8_t direction, GameState &newState, Move *outMove) {
     const Cell &piece = gs.board[srcX][srcY];
-    if (piece.player == gs.curPlayer) {
+    if (piece.player == curPlayer(gs)) {
         uint8_t dstX, dstY;
         if ((piece.dir & (1 << direction)) &&
             relPos(srcX, srcY, static_cast<Direction>(direction),
@@ -352,16 +357,20 @@ bool movePiece(const GameState &gs, uint8_t srcX, uint8_t srcY,
 
 void applyMove(const GameState &gs, const Move &m, GameState &newState) {
     newState = gs;
-    newState.moveCount = gs.moveCount + 1;
+    // the mover has now made its first move (debut detection for the AI)
+    if (gs.curIsP1)
+        newState.p1Moved = 1;
+    else
+        newState.p0Moved = 1;
     const Cell &piece = newState.board[m.srcX][m.srcY];
     auto dstPlayer = newState.board[m.dstX][m.dstY].player;
     if (dstPlayer == Piece::Bottle0 || dstPlayer == Piece::Bottle1) {
         // landed on opponent bottle
-        newState.winner =
-            (newState.curPlayer == Piece::P0) ? Piece::Bottle0 : Piece::Bottle1;
+        newState.winner = (curPlayer(newState) == Piece::P0) ? Piece::Bottle0
+                                                             : Piece::Bottle1;
     } else {
-        newState.curPlayer =
-            (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+        setCurPlayer(newState,
+                     curPlayer(newState) == Piece::P0 ? Piece::P1 : Piece::P0);
     }
     newState.board[m.dstX][m.dstY].player = piece.player;
     newState.board[m.srcX][m.srcY].player = Piece::None;
@@ -369,7 +378,7 @@ void applyMove(const GameState &gs, const Move &m, GameState &newState) {
     if (newState.winner == Piece::None && validMoveCount == 0) {
         // no valid moves for current player
         newState.winner =
-            (newState.curPlayer == Piece::P0) ? Piece::P1 : Piece::P0;
+            (curPlayer(newState) == Piece::P0) ? Piece::P1 : Piece::P0;
     }
 }
 
@@ -463,7 +472,7 @@ void updateValidMoves(GameState &gs) {
                     piece.dir = 0;
 
                 // add to valid moves
-                if (piece.player == gs.curPlayer) {
+                if (piece.player == curPlayer(gs)) {
                     for (uint8_t k = 0; k < 8; ++k) {
                         if (piece.dir & (1 << k)) {
                             Move &m = validMoves[validMoveCount++];

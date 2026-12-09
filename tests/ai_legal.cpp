@@ -11,7 +11,7 @@ static int failures = 0;
 static int playGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
                     int posIndex, int maxMoves, bool check) {
     gs = GameState{};
-    gs.curPlayer = Piece::P0;
+    setCurPlayer(gs, Piece::P0);
     gs.winner = Piece::None;
     validMoveCount = 0;
     players[0].id = Piece::P0;
@@ -22,7 +22,7 @@ static int playGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
     updateValidMoves(gs);
     int mv = 0;
     while (gs.winner == Piece::None && mv++ < maxMoves) {
-        AI_Level lv = players[gs.curPlayer == Piece::P0 ? 0 : 1].level;
+        AI_Level lv = players[curPlayer(gs) == Piece::P0 ? 0 : 1].level;
         // snapshot the legal move list before the search clobbers it
         Move snapshot[4 * 8];
         uint8_t snapCount = validMoveCount;
@@ -37,11 +37,11 @@ static int playGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
                 if (snapshot[i].srcX == m.srcX && snapshot[i].srcY == m.srcY &&
                     snapshot[i].dstX == m.dstX && snapshot[i].dstY == m.dstY)
                     found = true;
-            if (!found || srcPlayer != gs.curPlayer) {
+            if (!found || srcPlayer != curPlayer(gs)) {
                 printf("FAIL: level %d selected an illegal move (%d,%d)->"
                        "(%d,%d), src player %d, curPlayer %d\n",
                        (int)lv, m.srcX, m.srcY, m.dstX, m.dstY, (int)srcPlayer,
-                       (int)gs.curPlayer);
+                       (int)curPlayer(gs));
                 ++failures;
                 return -2;
             }

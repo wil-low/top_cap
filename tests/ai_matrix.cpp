@@ -17,7 +17,7 @@
 static void setupGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
                       int posIndex) {
     gs = GameState{};
-    gs.curPlayer = Piece::P0;
+    setCurPlayer(gs, Piece::P0);
     gs.winner = Piece::None;
     validMoveCount = 0;
     players[0].id = Piece::P0;
@@ -39,7 +39,7 @@ static int playGame(GameState &gs, AI_Level aiLevel, AI_Level oppLevel,
         setupGame(gs, oppLevel, aiLevel, posIndex);
     int mv = 0;
     while (gs.winner == Piece::None && mv++ < maxMoves) {
-        AI_Level lv = players[gs.curPlayer == Piece::P0 ? 0 : 1].level;
+        AI_Level lv = players[curPlayer(gs) == Piece::P0 ? 0 : 1].level;
         Move m = (lv == AI_Level::Human) ? aiRandom(gs) : aiSelectMove(gs);
         GameState next;
         applyMove(gs, m, next);

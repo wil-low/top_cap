@@ -43,7 +43,7 @@ All state is plain-POD structs, so state snapshots are simple assignments
 | `Cell` | `player` + per-piece move data: `distance` (exact step count = adjacent cap count) and `dir` (bitmask of directions this piece can legally move). `player` and `distance` pack 4 bits each; `Cell` is 2 bytes. |
 | `Move` | `{srcX, srcY, dstX, dstY}` — the atomic action the engine and AI exchange. Coordinates pack 4 bits each; `Move` is 2 bytes. |
 | `Player` | `id`, `level`, win/loss counters |
-| `GameState` | `board[6][6]`, `curPlayer`, `winner`, `moveCount` — 75 bytes, kept lean so AI search clones stay cheap |
+| `GameState` | `board[6][6]` (72 B) plus one packed byte: `curIsP1` (1-bit turn flag, accessed via `curPlayer()`/`setCurPlayer()`), `winner` (3 bits, keeps `Piece` values so captures stay distinguishable from stalemate wins), `p0Moved`/`p1Moved` (debut detection) — 73 bytes, kept lean so AI search clones stay cheap |
 
 `players[2]`, `validMoves[4*8]` / `validMoveCount` (for `curPlayer`) and the
 L4 search's per-level move-list snapshots (`aiMoveLists`) are globals in
@@ -140,7 +140,7 @@ buffer `aiRootScores` is a static global for the same reason — no stack
 pressure. The worst-case L4 stack chain (`main` → `aiSearch` → 3×
 `aiMinimax` → `aiLeafScore` + `rand`) uses ~460 B: `aiMinimax` scores
 children at depth 1 directly via `aiLeafScore` instead of recursing into
-depth 0, which keeps one ~108 B search frame (each frame carries a 75-byte
+depth 0, which keeps one ~108 B search frame (each frame carries a 73-byte
 `GameState` clone) off the deepest point of the recursion. A depth-4 search
 that overflows the stack corrupts game state and freezes the AI turn (this
 was observed as L4-vs-L4 stack corruption before the flash tables and the

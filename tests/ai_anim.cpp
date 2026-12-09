@@ -67,7 +67,7 @@ void adjustDirSel() {
 void advanceTurn() {
     if (gameState.winner != Piece::None) {
         phase = Phase::GameOver;
-    } else if (isAi(gameState.curPlayer)) {
+    } else if (isAi(curPlayer(gameState))) {
         phase = Phase::AiTurn;
         aiDelay = AI_DELAY_FRAMES;
     } else {
@@ -196,7 +196,7 @@ static int playGame(int posIndex, AI_Level p0Level, AI_Level p1Level) {
     players[1].id = Piece::P1;
     players[1].level = p1Level;
     gameState = GameState{};
-    gameState.curPlayer = Piece::P0;
+    setCurPlayer(gameState, Piece::P0);
     gameState.winner = Piece::None;
     validMoveCount = 0;
     pSelX = pSelY = dirSel = 0;
