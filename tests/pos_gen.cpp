@@ -192,11 +192,13 @@ int main() {
                     printf("    static const uint8_t posN[] POS_PROGMEM = "
                            "{/* P0: */");
                     for (int i = 0; i < 4; ++i)
-                        printf(" %u, %u,", cand.cells[i][0], cand.cells[i][1]);
+                        printf(" 0x%02X,", (cand.cells[i][0] << 4) |
+                                               cand.cells[i][1]);
                     printf("\n");
                     printf("                        /* P1: */");
                     for (int i = 0; i < 4; ++i)
-                        printf(" %u, %u,", rot[i][0], rot[i][1]);
+                        printf(" 0x%02X,",
+                               (rot[i][0] << 4) | rot[i][1]);
                     printf("};\n\n");
                 }
 

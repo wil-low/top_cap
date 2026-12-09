@@ -17,44 +17,46 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 // Root move scores for aiSearch's debut top-pick selection.
 static int16_t aiRootScores[4 * 8];
 
-// Start-layout piece tables live in flash on AVR (PROGMEM): 180 bytes of
+// Start-layout piece tables live in flash on AVR (PROGMEM): 120 bytes of
 // RAM freed for the AI search stack. Read them only via
-// getStartPositionByte().
+// getStartPositionByte(). Each byte packs one piece coordinate: high
+// nibble x, low nibble y (BOARD_SIZE is 6, so 4 bits per coordinate fit).
 static const uint8_t pos0[] POS_PROGMEM = {
-    /* P0: */ 0, 2, 1, 3, 2, 4, 3, 5,
-    /* P1: */ 2, 0, 3, 1, 4, 2, 5, 3};
+    /* P0: */ 0x02, 0x13, 0x24, 0x35,
+    /* P1: */ 0x20, 0x31, 0x42, 0x53};
 static const uint8_t pos1[] POS_PROGMEM = {
-    /* P0: */ 0, 4, 1, 4, 2, 4, 3, 4,
-    /* P1: */ 2, 1, 3, 1, 4, 1, 5, 1};
+    /* P0: */ 0x04, 0x14, 0x24, 0x34,
+    /* P1: */ 0x21, 0x31, 0x41, 0x51};
 static const uint8_t pos2[] POS_PROGMEM = {
-    /* P0: */ 0, 4, 1, 4, 4, 3, 5, 3,
-    /* P1: */ 0, 2, 1, 2, 4, 1, 5, 1};
+    /* P0: */ 0x04, 0x14, 0x43, 0x53,
+    /* P1: */ 0x02, 0x12, 0x41, 0x51};
 static const uint8_t pos3[] POS_PROGMEM = {
-    /* P0: */ 0, 3, 1, 3, 2, 4, 2, 5,
-    /* P1: */ 3, 0, 3, 1, 4, 2, 5, 2};
+    /* P0: */ 0x03, 0x13, 0x24, 0x25,
+    /* P1: */ 0x30, 0x31, 0x42, 0x52};
 static const uint8_t pos4[] POS_PROGMEM = {
-    /* P0: */ 1, 2, 1, 3, 2, 4, 2, 5,
-    /* P1: */ 3, 0, 3, 1, 4, 2, 4, 3};
+    /* P0: */ 0x12, 0x13, 0x24, 0x25,
+    /* P1: */ 0x30, 0x31, 0x42, 0x43};
 static const uint8_t pos5[] POS_PROGMEM = {
-    /* P0: */ 0, 1, 0, 2, 0, 3, 1, 4,
-    /* P1: */ 4, 1, 5, 2, 5, 3, 5, 4};
+    /* P0: */ 0x01, 0x02, 0x03, 0x14,
+    /* P1: */ 0x41, 0x52, 0x53, 0x54};
 static const uint8_t pos6[] POS_PROGMEM = {
-    /* P0: */ 0, 2, 0, 3, 2, 5, 3, 5,
-    /* P1: */ 2, 0, 3, 0, 5, 2, 5, 3};
+    /* P0: */ 0x02, 0x03, 0x25, 0x35,
+    /* P1: */ 0x20, 0x30, 0x52, 0x53};
 static const uint8_t pos7[] POS_PROGMEM = {
-    /* P0: */ 0, 2, 1, 2, 1, 5, 2, 5,
-    /* P1: */ 3, 0, 4, 0, 4, 3, 5, 3};
+    /* P0: */ 0x02, 0x12, 0x15, 0x25,
+    /* P1: */ 0x30, 0x40, 0x43, 0x53};
 static const uint8_t pos8[] POS_PROGMEM = {
-    /* P0: */ 0, 1, 1, 2, 2, 4, 3, 5,
-    /* P1: */ 5, 4, 4, 3, 3, 1, 2, 0};
+    /* P0: */ 0x01, 0x12, 0x24, 0x35,
+    /* P1: */ 0x54, 0x43, 0x31, 0x20};
 static const uint8_t pos9[] POS_PROGMEM = {
-    /* P0: */ 1, 0, 1, 2, 1, 3, 3, 5,
-    /* P1: */ 4, 5, 4, 3, 4, 2, 2, 0};
+    /* P0: */ 0x10, 0x12, 0x13, 0x35,
+    /* P1: */ 0x45, 0x43, 0x42, 0x20};
 static const uint8_t *const startPos[] POS_PROGMEM = {
     pos0, pos1, pos2, pos3, pos4, pos5, pos6, pos7, pos8, pos9};
 
-// Byte i of the piece coordinates (x, y pairs, P0 first then P1) of a start
-// layout; pgm_read on AVR, plain access on the host.
+// Byte i of the packed piece coordinates of a start layout: one byte per
+// piece, high nibble x, low nibble y; P0's four bytes first (0..3), then
+// P1's (4..7). pgm_read on AVR, plain access on the host.
 uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index) {
 #if defined(__AVR__)
     const uint8_t *p =
@@ -78,15 +80,17 @@ void initBoard(GameState &gs, uint8_t posIndex) {
     gs.board[0][BOARD_SIZE - 1].player = Piece::Bottle0;
     gs.board[BOARD_SIZE - 1][0].player = Piece::Bottle1;
 
-    uint8_t x, y;
+    uint8_t b, x, y;
     for (uint8_t i = 0; i < 4; ++i) {
-        x = getStartPositionByte(posIndex, 2 * i);
-        y = getStartPositionByte(posIndex, 2 * i + 1);
+        b = getStartPositionByte(posIndex, i);
+        x = b >> 4;
+        y = b & 0x0F;
         gs.board[x][y].player = Piece::P0;
     }
     for (uint8_t i = 0; i < 4; ++i) {
-        x = getStartPositionByte(posIndex, 8 + 2 * i);
-        y = getStartPositionByte(posIndex, 8 + 2 * i + 1);
+        b = getStartPositionByte(posIndex, 4 + i);
+        x = b >> 4;
+        y = b & 0x0F;
         gs.board[x][y].player = Piece::P1;
     }
 }

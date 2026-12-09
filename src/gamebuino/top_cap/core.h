@@ -119,7 +119,8 @@ struct GameState {
     uint8_t winner : 3;  // Piece: None/P0/P1/Bottle0/Bottle1
     uint8_t p0Moved : 1; // P0 has made its first move
     uint8_t p1Moved : 1; // P1 has made its first move
-    GameState() : curIsP1(0), winner(Piece::None), p0Moved(0), p1Moved(0) {}
+    GameState() : curIsP1(0), winner(Piece::None), p0Moved(0), p1Moved(0) {
+    }
 };
 
 // Piece-based accessors for the 1-bit curIsP1 flag.
@@ -143,9 +144,10 @@ extern Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 // Board setup and move engine.
 void initBoard(GameState &gs, uint8_t posIndex);
-// Byte i of the piece coordinates (x, y pairs, P0 first then P1) of a start
-// layout. The tables live in flash on AVR, so they are read through this
-// accessor (which also works unchanged on the host); i runs 0..15.
+// Byte i of the packed piece coordinates of a start layout: one byte per
+// piece, high nibble x, low nibble y; P0's four bytes first (0..3), then
+// P1's (4..7). The tables live in flash on AVR, so they are read through
+// this accessor (which also works unchanged on the host); i runs 0..7.
 uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index);
 bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
             uint8_t &outX, uint8_t &outY);

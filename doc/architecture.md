@@ -55,7 +55,9 @@ with `CELL_SIZE`-px cells. Fixed corners: `Bottle0` at `(0, BOARD_SIZE-1)`,
 
 Ten start layouts (`pos0`–`pos9` in `core.cpp`, in PROGMEM and read through
 `getStartPositionByte`, indexed by `startPosition`); the first implement the
-setup variants from rules.md, the rest are alternates.
+setup variants from rules.md, the rest are alternates. Each layout is 8
+bytes: one per piece (P0's four first, then P1's), each packing the
+(x, y) coordinate into nibbles (`x << 4 | y`).
 
 ## State Machine
 

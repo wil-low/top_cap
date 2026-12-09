@@ -590,9 +590,10 @@ void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
 void drawPositionPreview(uint8_t x, uint8_t y, uint8_t posIndex) {
     gb.display.setColor(BLACK);
     gb.display.drawRect(x, y, BOARD_SIZE + 2, BOARD_SIZE + 2);
-    for (uint8_t i = 0; i < 8; ++i)
-        gb.display.drawPixel(x + 1 + getStartPositionByte(posIndex, 2 * i),
-                             y + 1 + getStartPositionByte(posIndex, 2 * i + 1));
+    for (uint8_t i = 0; i < 8; ++i) {
+        uint8_t b = getStartPositionByte(posIndex, i);
+        gb.display.drawPixel(x + 1 + (b >> 4), y + 1 + (b & 0x0F));
+    }
 }
 
 void drawSetup() {
