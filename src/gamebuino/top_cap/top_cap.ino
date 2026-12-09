@@ -92,8 +92,9 @@ struct HelpPage {
     const char *text;  // PROGMEM string
 };
 
-const char helpTitles[][12] PROGMEM = {"TOP CAP", "GOAL",  "MOVES",
-                                       "BLOCKS",  "STUCK", "CONTROLS"};
+const char helpTitles[][12] PROGMEM = {"TOP CAP", "GOAL",    "MOVES",
+                                       "BLOCKS",  "STUCK",   "CONTROLS",
+                                       "AI BOTS", "LAYOUTS", "SPEED"};
 
 // clang-format off
 
@@ -140,12 +141,37 @@ const char helpText5[] PROGMEM =
     " A: confirm move\n"
     " C: pause menu";
 
+const char helpText6[] PROGMEM =
+    /*********||*********/
+    "  AI opponent levels\n"
+    "        L1-L4.\n"
+    "    Higher levels\n"
+    "    search deeper\n"
+    "   and play better.";
+
+const char helpText7[] PROGMEM =
+    /*********||*********/
+    "   Choose a start\n"
+    "   layout (00-15).\n"
+    "    They are all\n"
+    "    balanced and\n"
+    "  mirror-symmetric.";
+
+const char helpText8[] PROGMEM =
+    /*********||*********/
+    "   Game speed 1-4:\n"
+    "    slower at 1,\n"
+    "    faster at 4.\n"
+    " AIs play faster too.";
+
 // clang-format on
 
 const HelpPage helpPages[] = {
     {helpTitles[0], helpText0}, {helpTitles[1], helpText1},
     {helpTitles[2], helpText2}, {helpTitles[3], helpText3},
-    {helpTitles[4], helpText4}, {helpTitles[5], helpText5}};
+    {helpTitles[4], helpText4}, {helpTitles[5], helpText5},
+    {helpTitles[6], helpText6}, {helpTitles[7], helpText7},
+    {helpTitles[8], helpText8}};
 #define NUM_HELP_PAGES (sizeof(helpPages) / sizeof(helpPages[0]))
 
 Gamebuino gb;
