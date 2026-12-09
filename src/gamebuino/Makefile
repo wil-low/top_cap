@@ -7,7 +7,8 @@ SRC_PATH=top_cap
 DEPS= \
 	$(SRC_PATH)/top_cap.ino \
 	$(SRC_PATH)/core.h \
-	$(SRC_PATH)/core.cpp
+	$(SRC_PATH)/core.cpp \
+	$(SRC_PATH)/progmem.h
 
 all: bin/TOP_CAP.HEX
 
