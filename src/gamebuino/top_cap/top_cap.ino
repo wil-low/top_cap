@@ -98,45 +98,54 @@ const char helpTitles[][12] PROGMEM = {"TOP CAP", "GOAL",  "MOVES",
 // clang-format off
 
 // formatting is intentional, don't change
-const char helpTexts[][100] PROGMEM = {
+const char helpText0[] PROGMEM =
     /*********||*********/
     "  Board game for 2\n"
     "   players, 15 min\n\n"
     " By Enrico Gandolfo,\n"
-    "        2024",
+    "        2024";
 
+const char helpText1[] PROGMEM =
+    /*********||*********/
     "   Move one of your\n"
     " caps to the rival's"
     "    bottle corner\n"
-    "       to win.",
+    "       to win.";
     
+const char helpText2[] PROGMEM =
+    /*********||*********/
     "  Move one of your\n"
     " caps. The distance"
     "    equals the caps\n"
     "      around it,\n"
-    "     both colors.",
+    "     both colors.";
 
+const char helpText3[] PROGMEM =
+    /*********||*********/
     "  You can't land on\n"
     "  or pass over any\n"
     "  cap, nor your own\n"
-    "    bottle corner.",
+    "    bottle corner.";
 
+const char helpText4[] PROGMEM =
+    /*********||*********/
     " If none of your caps"
     "   can move on your\n"
-    "    turn, you lose.",
+    "    turn, you lose.";
 
+const char helpText5[] PROGMEM =
+    /*********||*********/
     " Arrows: move cursor\n"
     " B: change direction\n"
     " A: confirm move\n"
-    " C: pause menu"
-};
+    " C: pause menu";
 
 // clang-format on
 
 const HelpPage helpPages[] = {
-    {helpTitles[0], helpTexts[0]}, {helpTitles[1], helpTexts[1]},
-    {helpTitles[2], helpTexts[2]}, {helpTitles[3], helpTexts[3]},
-    {helpTitles[4], helpTexts[4]}, {helpTitles[5], helpTexts[5]}};
+    {helpTitles[0], helpText0}, {helpTitles[1], helpText1},
+    {helpTitles[2], helpText2}, {helpTitles[3], helpText3},
+    {helpTitles[4], helpText4}, {helpTitles[5], helpText5}};
 #define NUM_HELP_PAGES (sizeof(helpPages) / sizeof(helpPages[0]))
 
 Gamebuino gb;
