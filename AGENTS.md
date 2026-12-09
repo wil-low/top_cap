@@ -22,6 +22,7 @@ src/gamebuino/
   top_cap/top_cap.ino         Gamebuino UI: phase state machine, input,
                               rendering
   top_cap/core.h, core.cpp    pure game logic: rules, move engine, AI
+  top_cap/progmem.h           PROGMEM constants: sprites, menus, help pages
   Makefile                    arduino-cli build (fqbn arduino:avr:uno)
   build/, bin/                generated artifacts, do not edit
 .vscode/                      editor config (see Formatting below)

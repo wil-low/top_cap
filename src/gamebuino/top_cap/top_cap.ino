@@ -1,4 +1,5 @@
 #include "core.h"
+#include "progmem.h"
 #include <EEPROM.h>
 #include <Gamebuino.h>
 
@@ -39,141 +40,6 @@ const uint8_t AI_KEY_INTERVAL_FRAMES = 6;
 // committed (0.5 s at 20 FPS).
 const uint8_t SLIDE_FRAMES = 10;
 
-// 'bottle0', 8x8px
-const byte spr_bottle0[] PROGMEM = {8,    8,    0x40, 0xa0, 0x40,
-                                    0x40, 0x40, 0x42, 0xbd, 0x42};
-// 'bottle1', 8x8px
-const byte spr_bottle1[] PROGMEM = {8,    8,    0x7e, 0xbd, 0x43,
-                                    0x03, 0x03, 0x03, 0x05, 0x02};
-
-const byte title[] PROGMEM = {
-    64,   36,   0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x0f, 0xe0, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x1f, 0xf0, 0x00, 0x00, 0x00, 0x00, 0xff,
-    0xf0, 0x3f, 0xf8, 0x1f, 0xf0, 0x00, 0x01, 0xff, 0xf8, 0x3c, 0x7c, 0x1f,
-    0xfc, 0x00, 0x01, 0xff, 0xf8, 0x70, 0x1c, 0x1f, 0xfe, 0x00, 0x01, 0x8f,
-    0x18, 0xf0, 0x1e, 0x1f, 0xff, 0x00, 0x00, 0x0f, 0x00, 0xe0, 0x0e, 0x1e,
-    0x0f, 0x80, 0x00, 0x0f, 0x00, 0xe0, 0x0e, 0x1e, 0x07, 0x80, 0x00, 0x0f,
-    0x00, 0xe0, 0x0e, 0x1e, 0x03, 0xc0, 0x00, 0x0f, 0x00, 0x70, 0x1c, 0x1e,
-    0x03, 0xc0, 0x00, 0x0f, 0x00, 0x78, 0x3c, 0x1e, 0x03, 0xc0, 0x00, 0x0f,
-    0x00, 0x3c, 0x78, 0x1e, 0x03, 0xc0, 0x00, 0x0f, 0x00, 0x3f, 0xf8, 0x1e,
-    0x03, 0xc0, 0x00, 0x0f, 0x00, 0x1f, 0xf0, 0x1e, 0x07, 0x80, 0x00, 0x0f,
-    0x00, 0x07, 0xc0, 0x1e, 0x0f, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x1f,
-    0xff, 0x00, 0x00, 0x00, 0x00, 0x07, 0xc0, 0x1f, 0xfe, 0x00, 0x00, 0x3f,
-    0xc0, 0x3f, 0xf0, 0x1f, 0xfc, 0x00, 0x00, 0x7f, 0xe0, 0x7f, 0xf8, 0x1f,
-    0xf0, 0x00, 0x00, 0xff, 0xf0, 0xfc, 0x7c, 0x1e, 0x00, 0x00, 0x01, 0xe0,
-    0x78, 0xe0, 0x1c, 0x1e, 0x00, 0x00, 0x01, 0xc0, 0x38, 0x00, 0x1e, 0x1e,
-    0x00, 0x00, 0x01, 0xc0, 0x00, 0x00, 0x0e, 0x1e, 0x00, 0x00, 0x01, 0xc0,
-    0x00, 0x03, 0xfe, 0x1e, 0x00, 0x00, 0x01, 0xc0, 0x00, 0x1f, 0xfe, 0x1e,
-    0x00, 0x00, 0x01, 0xc0, 0x00, 0x3f, 0xfe, 0x1e, 0x00, 0x00, 0x01, 0xc0,
-    0x38, 0x7c, 0x0e, 0x1e, 0x00, 0x00, 0x01, 0xe0, 0x78, 0xf0, 0x0e, 0x1e,
-    0x00, 0x00, 0x00, 0xff, 0xf0, 0xe0, 0x1e, 0x1e, 0x00, 0x00, 0x00, 0x7f,
-    0xe0, 0xe0, 0x3f, 0x1e, 0x00, 0x00, 0x00, 0x3f, 0xc0, 0xff, 0xff, 0x9e,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x7f, 0xf7, 0x80, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x1f, 0xc3, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00};
-
-const char optPlay[] PROGMEM = "Play";
-const char optSettings[] PROGMEM = "Settings";
-const char optStats[] PROGMEM = "Statistics";
-const char optHelp[] PROGMEM = "Help";
-const char optResume[] PROGMEM = "Resume";
-const char optExit[] PROGMEM = "Exit";
-
-const char *const startMenu[] PROGMEM = {optPlay, optSettings, optStats,
-                                         optHelp};
-const char *const pauseMenu[] PROGMEM = {optResume, optStats, optHelp, optExit};
-
-// Help page: a title (< 12 chars) and text (< 80 chars, \n = newline).
-// The texts live in PROGMEM (a 2-D array whose row addresses are
-// compile-time constants, usable in the initializer table; PSTR/F are not).
-struct HelpPage {
-    const char *title; // PROGMEM string
-    const char *text;  // PROGMEM string
-};
-
-const char helpTitles[][12] PROGMEM = {"TOP CAP", "GOAL",    "MOVES",
-                                       "BLOCKS",  "STUCK",   "CONTROLS",
-                                       "AI BOTS", "LAYOUTS", "SPEED"};
-
-// clang-format off
-
-// formatting is intentional, don't change
-const char helpText0[] PROGMEM =
-    /*********||*********/
-    "  Board game for 2\n"
-    "   players, 15 min\n\n"
-    " By Enrico Gandolfo,\n"
-    "        2024";
-
-const char helpText1[] PROGMEM =
-    /*********||*********/
-    "   Move one of your\n"
-    " caps to the rival's"
-    "    bottle corner\n"
-    "       to win.";
-    
-const char helpText2[] PROGMEM =
-    /*********||*********/
-    "  Move one of your\n"
-    " caps. The distance"
-    "    equals the caps\n"
-    "      around it,\n"
-    "     both colors.";
-
-const char helpText3[] PROGMEM =
-    /*********||*********/
-    "  You can't land on\n"
-    "  or pass over any\n"
-    "  cap, nor your own\n"
-    "    bottle corner.";
-
-const char helpText4[] PROGMEM =
-    /*********||*********/
-    " If none of your caps"
-    "   can move on your\n"
-    "    turn, you lose.";
-
-const char helpText5[] PROGMEM =
-    /*********||*********/
-    " Arrows: move cursor\n"
-    " B: change direction\n"
-    " A: confirm move\n"
-    " C: pause menu";
-
-const char helpText6[] PROGMEM =
-    /*********||*********/
-    "  AI opponent levels\n"
-    "        L1-L4.\n"
-    "    Higher levels\n"
-    "    search deeper\n"
-    "   and play better.";
-
-const char helpText7[] PROGMEM =
-    /*********||*********/
-    "   Choose a start\n"
-    "   layout (00-15).\n"
-    "    They are all\n"
-    "    balanced and\n"
-    "  mirror-symmetric.";
-
-const char helpText8[] PROGMEM =
-    /*********||*********/
-    "   Game speed 1-4:\n"
-    "    slower at 1,\n"
-    "    faster at 4.\n"
-    " AIs play faster too.";
-
-// clang-format on
-
-const HelpPage helpPages[] = {
-    {helpTitles[0], helpText0}, {helpTitles[1], helpText1},
-    {helpTitles[2], helpText2}, {helpTitles[3], helpText3},
-    {helpTitles[4], helpText4}, {helpTitles[5], helpText5},
-    {helpTitles[6], helpText6}, {helpTitles[7], helpText7},
-    {helpTitles[8], helpText8}};
-#define NUM_HELP_PAGES (sizeof(helpPages) / sizeof(helpPages[0]))
-
 Gamebuino gb;
 GameState gameState;
 
@@ -193,12 +59,7 @@ uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 // Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION, 3 = SPEED) and
 // the selected choice per row. Defaults: P0 human, P1 L4, layout 0,
 // speed 3 (baseline timings). P1 can only be an AI level; P0 may be
-// Human. All choices are 1-char, packed in a string (no per-choice
-// pointer).
-#define NUM_CHOICES(a) (sizeof(a) - 1)
-const char p0Choices[] PROGMEM = "H1234";
-const char p1Choices[] PROGMEM = "1234";
-const char speedChoices[] PROGMEM = "1234";
+// Human.
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;
@@ -448,12 +309,6 @@ void drawBoard() {
     }
     drawPieceSelection(curPlayer(gameState));
 }
-
-// 3x2 level badge rows (bit 0..2 = left..right pixel), indexed [row][level]
-// with level 0 = Human (X.X over both rows). AI badges have a black pixel
-// count equal to the level number (L1 = 1 pixel ... L4 = 4 pixels).
-static const uint8_t LEVEL_BADGE[2][5] PROGMEM = {{5, 0, 0, 2, 2},
-                                                  {5, 2, 5, 5, 7}};
 
 // Draw a 3x2 level badge at (x, y).
 void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
