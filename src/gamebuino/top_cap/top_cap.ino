@@ -56,10 +56,10 @@ uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 // Human. All choices are 1-char, packed in a string (no per-choice
 // pointer).
 #define NUM_CHOICES(a) (sizeof(a) - 1)
-const char p0Choices[] = "H1234";
-const char p1Choices[] = "1234";
-const char posChoices[] = "0123456789";
-const char speedChoices[] = "1234";
+const char p0Choices[] PROGMEM = "H1234";
+const char p1Choices[] PROGMEM = "1234";
+const char posChoices[] PROGMEM = "0123456789";
+const char speedChoices[] PROGMEM = "1234";
 uint8_t setupRow = 0;
 uint8_t p0Sel = 0;
 uint8_t p1Sel = 3;
@@ -572,10 +572,10 @@ void drawSetupRow(uint8_t y, bool active, const __FlashStringHelper *label,
                                 gb.display.fontWidth + 1,
                                 gb.display.fontHeight + 1);
             gb.display.setColor(WHITE);
-            gb.display.print(choices[i]);
+            gb.display.print((char)pgm_read_byte(&choices[i]));
             gb.display.setColor(BLACK);
         } else {
-            gb.display.print(choices[i]);
+            gb.display.print((char)pgm_read_byte(&choices[i]));
         }
         if (i + 1 < count)
             gb.display.print(' ');
