@@ -611,7 +611,9 @@ void drawSetup() {
     gb.display.print(setupRow == 2 ? '\20' : ' ');
     gb.display.print(F("POSITION: "));
     gb.display.cursorX += 8;
-    gb.display.print((char)('0' + posSel));
+    // Two-digit number (00..09) so the layout count can grow past 9.
+    gb.display.print((char)('0' + posSel / 10));
+    gb.display.print((char)('0' + posSel % 10));
     drawPositionPreview(gb.display.cursorX + 2, 24, posSel);
     drawSetupRow(33, setupRow == 3, F("SPEED   "), speedChoices,
                  NUM_CHOICES(speedChoices), speedSel, 8);
