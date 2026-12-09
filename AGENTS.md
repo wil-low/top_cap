@@ -11,6 +11,7 @@ game. This file routes agents to the right documentation.
 | AI difficulty levels and their algorithms | `doc/strategy.md` |
 | Start-layout selection and adding new positions | `doc/start_positions.md` |
 | Code structure, state machine, move engine | `doc/architecture.md` |
+| Deferred optimization ideas (not to-dos) | `doc/future_optimizations.md` |
 | Build, run, simulate | `doc/architecture.md` § Build & Run |
 
 ## Repository Map
