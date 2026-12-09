@@ -18,52 +18,36 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 static int16_t aiRootScores[4 * 8];
 
 // Start-layout piece tables live in flash on AVR (PROGMEM): 120 bytes of
-// RAM freed for the AI search stack. Read them only via
-// getStartPositionByte(). Each byte packs one piece coordinate: high
-// nibble x, low nibble y (BOARD_SIZE is 6, so 4 bits per coordinate fit).
-static const uint8_t pos0[] POS_PROGMEM = {
-    /* P0: */ 0x02, 0x13, 0x24, 0x35,
-    /* P1: */ 0x20, 0x31, 0x42, 0x53};
-static const uint8_t pos1[] POS_PROGMEM = {
-    /* P0: */ 0x04, 0x14, 0x24, 0x34,
-    /* P1: */ 0x21, 0x31, 0x41, 0x51};
-static const uint8_t pos2[] POS_PROGMEM = {
-    /* P0: */ 0x04, 0x14, 0x43, 0x53,
-    /* P1: */ 0x02, 0x12, 0x41, 0x51};
-static const uint8_t pos3[] POS_PROGMEM = {
-    /* P0: */ 0x03, 0x13, 0x24, 0x25,
-    /* P1: */ 0x30, 0x31, 0x42, 0x52};
-static const uint8_t pos4[] POS_PROGMEM = {
-    /* P0: */ 0x12, 0x13, 0x24, 0x25,
-    /* P1: */ 0x30, 0x31, 0x42, 0x43};
-static const uint8_t pos5[] POS_PROGMEM = {
-    /* P0: */ 0x01, 0x02, 0x03, 0x14,
-    /* P1: */ 0x41, 0x52, 0x53, 0x54};
-static const uint8_t pos6[] POS_PROGMEM = {
-    /* P0: */ 0x02, 0x03, 0x25, 0x35,
-    /* P1: */ 0x20, 0x30, 0x52, 0x53};
-static const uint8_t pos7[] POS_PROGMEM = {
-    /* P0: */ 0x02, 0x12, 0x15, 0x25,
-    /* P1: */ 0x30, 0x40, 0x43, 0x53};
-static const uint8_t pos8[] POS_PROGMEM = {
-    /* P0: */ 0x01, 0x12, 0x24, 0x35,
-    /* P1: */ 0x54, 0x43, 0x31, 0x20};
-static const uint8_t pos9[] POS_PROGMEM = {
-    /* P0: */ 0x10, 0x12, 0x13, 0x35,
-    /* P1: */ 0x45, 0x43, 0x42, 0x20};
-static const uint8_t *const startPos[] POS_PROGMEM = {
-    pos0, pos1, pos2, pos3, pos4, pos5, pos6, pos7, pos8, pos9};
+// RAM freed for the AI search stack. One unified area, 8 bytes per
+// layout; read only via getStartPositionByte(). Each byte packs one piece
+// coordinate: high nibble x, low nibble y (BOARD_SIZE is 6, so 4 bits per
+// coordinate fit).
+
+// clang-format off
+
+static const uint8_t startPos[] POS_PROGMEM = {
+    /* P0: */ 0x02, 0x13, 0x24, 0x35, /* P1: */ 0x20, 0x31, 0x42, 0x53,
+    /* P0: */ 0x04, 0x14, 0x24, 0x34, /* P1: */ 0x21, 0x31, 0x41, 0x51,
+    /* P0: */ 0x04, 0x14, 0x43, 0x53, /* P1: */ 0x02, 0x12, 0x41, 0x51,
+    /* P0: */ 0x03, 0x13, 0x24, 0x25, /* P1: */ 0x30, 0x31, 0x42, 0x52,
+    /* P0: */ 0x12, 0x13, 0x24, 0x25, /* P1: */ 0x30, 0x31, 0x42, 0x43,
+    /* P0: */ 0x01, 0x02, 0x03, 0x14, /* P1: */ 0x41, 0x52, 0x53, 0x54,
+    /* P0: */ 0x02, 0x03, 0x25, 0x35, /* P1: */ 0x20, 0x30, 0x52, 0x53,
+    /* P0: */ 0x02, 0x12, 0x15, 0x25, /* P1: */ 0x30, 0x40, 0x43, 0x53,
+    /* P0: */ 0x01, 0x12, 0x24, 0x35, /* P1: */ 0x54, 0x43, 0x31, 0x20,
+    /* P0: */ 0x10, 0x12, 0x13, 0x35, /* P1: */ 0x45, 0x43, 0x42, 0x20};
+
+// clang-format on
 
 // Byte i of the packed piece coordinates of a start layout: one byte per
 // piece, high nibble x, low nibble y; P0's four bytes first (0..3), then
 // P1's (4..7). pgm_read on AVR, plain access on the host.
 uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index) {
+    const uint8_t *p = startPos + 8 * posIndex;
 #if defined(__AVR__)
-    const uint8_t *p =
-        (const uint8_t *)(uintptr_t)pgm_read_word(&startPos[posIndex]);
     return pgm_read_byte(p + index);
 #else
-    return startPos[posIndex][index];
+    return p[index];
 #endif
 }
 

@@ -195,10 +195,10 @@ run (measured at a 100 000-move cap):
 
 | Layout | Outcome | Moves |
 |--------|---------|-------|
-| `pos0` | **stalemate** — endless shuffle, no winner | > 100 000 |
-| `pos1` | **P0 wins** (first player) — P1 left stuck | 17 |
-| `pos2` | **stalemate** — endless shuffle, no winner | > 100 000 |
-| `pos3` | **P1 wins** (second player) — base capture | 20 |
+| 0 | **stalemate** — endless shuffle, no winner | > 100 000 |
+| 1 | **P0 wins** (first player) — P1 left stuck | 17 |
+| 2 | **stalemate** — endless shuffle, no winner | > 100 000 |
+| 3 | **P1 wins** (second player) — base capture | 20 |
 
 The current L4 config (±4 noise, 5% blunder) makes mirror games vary:
 `tests/ai_matrix.cpp` reports ~53/47 over 100 games with no systematic

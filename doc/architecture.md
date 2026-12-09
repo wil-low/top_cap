@@ -53,11 +53,11 @@ Board coordinates are `(x, y)` with the board drawn at `BOARD_X, BOARD_Y`
 with `CELL_SIZE`-px cells. Fixed corners: `Bottle0` at `(0, BOARD_SIZE-1)`,
 `Bottle1` at `(BOARD_SIZE-1, 0)`.
 
-Ten start layouts (`pos0`–`pos9` in `core.cpp`, in PROGMEM and read through
-`getStartPositionByte`, indexed by `startPosition`); the first implement the
-setup variants from rules.md, the rest are alternates. Each layout is 8
-bytes: one per piece (P0's four first, then P1's), each packing the
-(x, y) coordinate into nibbles (`x << 4 | y`).
+Ten start layouts (`startPos[]` in `core.cpp`, one unified PROGMEM area,
+read through `getStartPositionByte`, indexed by `startPosition`); the first
+implement the setup variants from rules.md, the rest are alternates. Each
+layout is 8 bytes: one per piece (P0's four first, then P1's), each packing
+the (x, y) coordinate into nibbles (`x << 4 | y`).
 
 ## State Machine
 
@@ -136,7 +136,7 @@ parameters and algorithms:
   deeper minimax levels use levels 1..3).
 
 RAM budget: globals use ~1.3 KB of the ATmega328's 2 KB, leaving ~730 B for
-the stack. Read-only tables (start layouts `pos0`–`pos9`/`startPos`,
+the stack. Read-only tables (start layouts `startPos`,
 `EVAL_VALUE`, `LEVEL_BADGE`) live in flash via PROGMEM; the debut root-score
 buffer `aiRootScores` is a static global for the same reason — no stack
 pressure. The worst-case L4 stack chain (`main` → `aiSearch` → 3×

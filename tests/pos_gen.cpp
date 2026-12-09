@@ -1,17 +1,18 @@
 // Start-layout generator (host-side tool, not a regression test).
 //
 // Enumerates every 180-degree rotationally symmetric start layout — P1's
-// pieces are the 180-degree rotation of P0's, like pos0..pos9 — and keeps
+// pieces are the 180-degree rotation of P0's, like the existing startPos
+// entries — and keeps
 // the ones where:
 //   * each side has more than MIN_MOVES opening moves,
 //   * no piece is within MIN_DIST (Chebyshev) of the opponent's target
 //     bottle (no "quick win" starts),
 //   * no single move captures the opponent's bottle.
 //
-// Prints one block per qualifying layout: the ready-to-paste posN[] table
-// plus an ASCII diagram. Diagram marks: 'W' P0 piece, 'B' P1 piece,
+// Prints one block per qualifying layout: the ready-to-paste startPos[]
+// entry plus an ASCII diagram. Diagram marks: 'W' P0 piece, 'B' P1 piece,
 // 'b' Bottle1 (5,0), 'c' Bottle0 (0,5), '.' empty. Bottles are fixed, so
-// they are omitted from the posN[] tables.
+// they are omitted from the startPos[] entries.
 //
 // Build & run:
 //   g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
@@ -189,17 +190,14 @@ int main() {
                            found, movesP0, minDistToBottle(gs, Piece::P0),
                            minDistToBottle(gs, Piece::P1));
                     printDiagram(gs);
-                    printf("    static const uint8_t posN[] POS_PROGMEM = "
-                           "{/* P0: */");
-                    for (int i = 0; i < 4; ++i)
-                        printf(" 0x%02X,", (cand.cells[i][0] << 4) |
-                                               cand.cells[i][1]);
-                    printf("\n");
-                    printf("                        /* P1: */");
+                    printf("    /* P0: */");
                     for (int i = 0; i < 4; ++i)
                         printf(" 0x%02X,",
-                               (rot[i][0] << 4) | rot[i][1]);
-                    printf("};\n\n");
+                               (cand.cells[i][0] << 4) | cand.cells[i][1]);
+                    printf(" /* P1: */");
+                    for (int i = 0; i < 4; ++i)
+                        printf(" 0x%02X,", (rot[i][0] << 4) | rot[i][1]);
+                    printf("\n\n");
                 }
 
     printf("%d qualifying layouts\n", found);

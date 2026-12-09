@@ -27,8 +27,8 @@ is compiled directly by these tests — the same code the sketch runs.
   `debutPick` knob; build manually (see the file header).
 - `pos_gen.cpp` — tool (not a regression test): enumerates 180°-symmetric
   start layouts with more than 12 opening moves per side and no piece close
-  to the opponent's bottle (no quick wins); prints ready-to-paste `posN[]`
-  tables plus ASCII diagrams. Build manually (see the file header) and pipe
+  to the opponent's bottle (no quick wins); prints ready-to-paste `startPos[]`
+  entries plus ASCII diagrams. Build manually (see the file header) and pipe
   the output to a file — thousands of layouts qualify.
 - `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal`/`ai_params`
   against the sketch's `core.cpp`, run the three regression tests plus
