@@ -10,7 +10,14 @@ enum class Phase : uint8_t {
     Setup, // pre-game: choose levels and start layout
     HumanTurn,
     AiTurn,
-    GameOver
+    GameOver,
+    Help // help pages; BTN_A returns to the start or pause menu
+};
+
+// Which menu BTN_A on the help screen returns to.
+enum class HelpSource : uint8_t {
+    StartMenu,
+    PauseMenu
 };
 
 const uint8_t AI_DELAY_FRAMES = 20;
@@ -77,6 +84,61 @@ const char *const startMenu[] PROGMEM = {optPlay, optSettings, optStats,
                                          optHelp};
 const char *const pauseMenu[] PROGMEM = {optResume, optStats, optHelp, optExit};
 
+// Help page: a title (< 12 chars) and text (< 80 chars, \n = newline).
+// The texts live in PROGMEM (a 2-D array whose row addresses are
+// compile-time constants, usable in the initializer table; PSTR/F are not).
+struct HelpPage {
+    const char *title; // PROGMEM string
+    const char *text;  // PROGMEM string
+};
+
+const char helpTitles[][12] PROGMEM = {"TOP CAP", "GOAL",  "MOVES",
+                                       "BLOCKS",  "STUCK", "CONTROLS"};
+
+// clang-format off
+
+// formatting is intentional, don't change
+const char helpTexts[][100] PROGMEM = {
+    /*********||*********/
+    "  Board game for 2\n"
+    "   players, 15 min\n\n"
+    " By Enrico Gandolfo,\n"
+    "        2024",
+
+    "   Move one of your\n"
+    " caps to the rival's"
+    "    bottle corner\n"
+    "       to win.",
+    
+    "  Move one of your\n"
+    " caps. The distance"
+    "    equals the caps\n"
+    "      around it,\n"
+    "     both colors.",
+
+    "  You can't land on\n"
+    "  or pass over any\n"
+    "  cap, nor your own\n"
+    "    bottle corner.",
+
+    " If none of your caps"
+    "   can move on your\n"
+    "    turn, you lose.",
+
+    " Arrows: move cursor\n"
+    " B: change direction\n"
+    " A: confirm move\n"
+    " C: pause menu"
+};
+
+// clang-format on
+
+const HelpPage helpPages[] = {
+    {helpTitles[0], helpTexts[0]}, {helpTitles[1], helpTexts[1]},
+    {helpTitles[2], helpTexts[2]}, {helpTitles[3], helpTexts[3]},
+    {helpTitles[4], helpTexts[4]}, {helpTitles[5], helpTexts[5]}};
+#define NUM_HELP_PAGES (sizeof(helpPages) / sizeof(helpPages[0]))
+
 Gamebuino gb;
 GameState gameState;
 
@@ -86,6 +148,10 @@ uint8_t dirSel = 0;
 
 uint8_t startPosition = 0;
 Phase phase = Phase::Setup;
+
+// Help screen state: current page and the menu BTN_A returns to.
+uint8_t helpPage = 0;
+HelpSource helpSource = HelpSource::StartMenu;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 
@@ -182,16 +248,10 @@ void setup() {
 void loop() {
     // Main loop.
     if (gb.update()) {
-        // BTN_C on the board opens the pause menu; Exit leaves the game
-        // and shows the start menu
-        if (gb.buttons.pressed(BTN_C) && phase != Phase::Setup) {
-            char opt = showPauseMenu();
-            if (opt == 3) {
-                enterSetup();
-                opt = showStartMenu();
-                if (opt == 0)
-                    startGame();
-            }
+        // BTN_C on the board opens the pause menu
+        if (gb.buttons.pressed(BTN_C) && phase != Phase::Setup &&
+            phase != Phase::Help) {
+            handlePause();
         }
         if (slideActive) {
             // a confirmed move slides into place before it is committed
@@ -218,10 +278,15 @@ void loop() {
             case Phase::GameOver:
                 handleGameOver();
                 break;
+            case Phase::Help:
+                handleHelp();
+                break;
             }
         }
         if (phase == Phase::Setup)
             drawSetup();
+        else if (phase == Phase::Help)
+            drawHelp();
         else
             drawBoard();
     }
@@ -638,12 +703,9 @@ void handleSetup() {
     } else if (gb.buttons.pressed(BTN_RIGHT)) {
         adjustSetupSel(1);
     } else if (gb.buttons.pressed(BTN_A)) {
-        // leave the settings screen: save and return to the start menu;
-        // Play starts the game, Settings stays here
+        // leave the settings screen: save and return to the start menu
         saveSettings();
-        char opt = showStartMenu();
-        if (opt == 0)
-            startGame();
+        runStartMenu();
     }
 }
 
@@ -761,6 +823,92 @@ void adjustDirSel() {
     }
 }
 
+// Pause menu on the board (BTN_C): Resume continues the game, Help opens
+// the help pages, Exit leaves the game and shows the start menu.
+void handlePause() {
+    char opt = showPauseMenu();
+    switch (opt) {
+    case 2:
+        openHelp(HelpSource::PauseMenu);
+        break;
+    case 3:
+        enterSetup();
+        runStartMenu();
+        break;
+    }
+}
+
+// Run the start menu until the player picks an option: Play starts the
+// game, Settings goes to the setup screen, Help opens the help pages;
+// Statistics is not implemented yet and re-displays the menu. Selecting
+// Help or returning from the help screen leaves this function via the
+// corresponding phase.
+void runStartMenu() {
+    while (true) {
+        char opt = showStartMenu();
+        switch (opt) {
+        case 0:
+            startGame();
+            return;
+        case 1:
+            phase = Phase::Setup;
+            return;
+        case 2:
+            break; // Statistics: re-display the menu
+        case 3:
+            openHelp(HelpSource::StartMenu);
+            return;
+        }
+    }
+}
+
+// Show the help pages, remembering which menu BTN_A returns to.
+void openHelp(HelpSource source) {
+    helpSource = source;
+    helpPage = 0;
+    phase = Phase::Help;
+}
+
+// Navigate the help pages: LEFT/RIGHT flip pages, BTN_A returns to the
+// menu the help was opened from.
+void handleHelp() {
+    if (gb.buttons.pressed(BTN_LEFT)) {
+        if (helpPage > 0)
+            --helpPage;
+    } else if (gb.buttons.pressed(BTN_RIGHT)) {
+        if (helpPage + 1 < NUM_HELP_PAGES)
+            ++helpPage;
+    } else if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
+        if (helpSource == HelpSource::StartMenu)
+            runStartMenu();
+        else
+            handlePause(); // re-display the pause menu
+    }
+}
+
+// Draw one help page: a centered title, the body text (wrapped), and
+// left/right arrows on pages that have a neighbor.
+void drawHelp() {
+    const HelpPage &page = helpPages[helpPage];
+    gb.display.clear();
+
+    const uint8_t titleLen = strlen_P(page.title);
+    gb.display.cursorX = (LCDWIDTH - (titleLen - 1) * gb.display.fontWidth) / 2;
+    gb.display.cursorY = 1;
+    gb.display.print((const __FlashStringHelper *)page.title);
+
+    gb.display.textWrap = true;
+    gb.display.cursorX = 0;
+    gb.display.cursorY = 12;
+    gb.display.print((const __FlashStringHelper *)page.text);
+    gb.display.textWrap = false; // keep other screens unwrapped
+
+    if (helpPage > 0)
+        gb.display.drawChar(2, 1, '\x11', 1); // left arrow
+    if (helpPage + 1 < NUM_HELP_PAGES)
+        gb.display.drawChar(LCDWIDTH - 6, 1, '\x10', 1); // right arrow
+}
+
 // Run the start menu; a cancel (B/C, -1) re-displays the menu until an
 // option is chosen.
 char showStartMenu() {
@@ -780,20 +928,5 @@ void showTitle() {
     gb.display.persistence = true;
     gb.titleScreen(F(""), title);
     gb.battery.show = false;
-    char menuOption;
-askAgain:
-    menuOption = showStartMenu();
-    switch (menuOption) {
-    case 0:
-        // Play: start a new game with the loaded settings
-        startGame();
-        break;
-    case 1:
-        phase = Phase::Setup;
-        break;
-    case 2:
-    case 3:
-        // displayStatistics(); / displayHelp();
-        goto askAgain;
-    }
+    runStartMenu();
 }
