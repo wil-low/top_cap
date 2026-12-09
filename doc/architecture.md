@@ -23,10 +23,13 @@ phase state machine → input handlers → rendering helpers.
 
 ## Entry Points
 
-- `setup()` — `gb.begin()`, seeds `rand()` with `gb.frameCount`, shows the
-  setup screen (`Phase::Setup`).
+- `setup()` — `gb.begin()`, loads the saved settings from EEPROM, seeds
+  `rand()` with `gb.frameCount`, shows the title screen and the start menu
+  (Play / Settings / Statistics / Help); Play starts a new game, Settings
+  opens the setup screen.
 - `loop()` — on each `gb.update()` tick, dispatches to the handler for the
-  current `Phase`, then draws the setup screen or the board.
+  current `Phase`, then draws the setup screen or the board. BTN_C on the
+  board opens the pause menu (Resume / Statistics / Help / Exit).
 
 ## Data Model
 
@@ -65,11 +68,12 @@ rotation, derived by the accessor.
 `loop()` switches on the global `phase`:
 
 ```
-  startup / BTN_C (from any board phase)
+  startup menu / pause-menu Exit
             │
             ▼
         Setup ◄── choose P0/P1 levels, layout + speed
-            │ PRESS A → initGame()
+            │ PRESS A → save EEPROM, start menu
+            │   └─ Play → initGame()
             ▼
   ┌──────────► HumanTurn ──BTN_A+valid──► advanceTurn()
   │                │                        │
@@ -88,14 +92,16 @@ rotation, derived by the accessor.
   (arming `aiDelay = aiDelayMax`, the speed-scaled `AI_DELAY_FRAMES`, so the
   position is visible); else `HumanTurn`.
 - `initGame()` computes the starting phase from the levels picked on the
-  setup screen; `enterSetup()` (triggered by BTN_C anywhere on the board)
-  returns to `Setup` and cancels any running move animations.
+  setup screen; the pause menu's Exit runs `enterSetup()` (cancels any
+  running move animations) and shows the start menu. The setup selections
+  are saved to EEPROM (one byte per row, addresses 0–3) when leaving the
+  setup screen and loaded at boot.
 - At game over, the winner's P0/P1 text blinks on a 1 s cadence (baseline;
   the cadence is scaled by the SPEED setup row); BTN_A
   starts a new game with the current setup. In AI-vs-AI games
   (`players[0]` is not Human), the game also restarts automatically with the
-  same setup after the winner text has blinked 5 times (~10 s); BTN_C still
-  interrupts to the setup screen.
+  same setup after the winner text has blinked 3 times (~6 s); BTN_C still
+  interrupts with the pause menu.
 
 ## Move Engine
 

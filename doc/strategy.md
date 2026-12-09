@@ -218,8 +218,9 @@ first-player advantage. The setup screen defaults to layout 0.
 All four levels share one minimax engine (`aiSearch`/`aiMinimax`), tuned by
 the `aiConfigs` table and dispatched by `aiSelectMove`. The setup screen
 (`Phase::Setup`) picks the levels and layout — defaults `players[0]` Human,
-`players[1]` = `AI_Level::L4`, layout 0; PRESS A starts the game and BTN_C
-returns to the screen from any point on the board. The AI is driven by the
+`players[1]` = `AI_Level::L4`, layout 0 — and persists them in EEPROM; the
+start menu's Play begins the game, and BTN_C on the board opens the pause
+menu whose Exit returns to the start menu. The AI is driven by the
 `Phase` state machine:
 after each move `advanceTurn()` enters `Phase::AiTurn`, and `handleAiTurn()`
 waits `AI_DELAY_FRAMES`, then replays the chosen move as button presses
