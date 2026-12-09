@@ -182,9 +182,17 @@ void setup() {
 void loop() {
     // Main loop.
     if (gb.update()) {
-        // BTN_C leaves the board screen at any time
-        if (gb.buttons.pressed(BTN_C) && phase != Phase::Setup)
-            enterSetup();
+        // BTN_C on the board opens the pause menu; Exit leaves the game
+        // and shows the start menu
+        if (gb.buttons.pressed(BTN_C) && phase != Phase::Setup) {
+            char opt = showPauseMenu();
+            if (opt == 3) {
+                enterSetup();
+                opt = showStartMenu();
+                if (opt == 0)
+                    startGame();
+            }
+        }
         if (slideActive) {
             // a confirmed move slides into place before it is committed
             if (++slideFrame >= slideFrames) {
@@ -630,7 +638,12 @@ void handleSetup() {
     } else if (gb.buttons.pressed(BTN_RIGHT)) {
         adjustSetupSel(1);
     } else if (gb.buttons.pressed(BTN_A)) {
-        startGame();
+        // leave the settings screen: save and return to the start menu;
+        // Play starts the game, Settings stays here
+        saveSettings();
+        char opt = showStartMenu();
+        if (opt == 0)
+            startGame();
     }
 }
 
@@ -748,17 +761,29 @@ void adjustDirSel() {
     }
 }
 
+// Run the start menu; a cancel (B/C, -1) re-displays the menu until an
+// option is chosen.
+char showStartMenu() {
+    char opt;
+    do {
+        opt = gb.menu(startMenu, sizeof(startMenu) / sizeof(startMenu[0]));
+    } while (opt == -1);
+    return opt;
+}
+
+// Run the pause menu; returns the chosen option (or -1 when cancelled).
+char showPauseMenu() {
+    return gb.menu(pauseMenu, sizeof(pauseMenu) / sizeof(pauseMenu[0]));
+}
+
 void showTitle() {
-start:
     gb.display.persistence = true;
     gb.titleScreen(F(""), title);
     gb.battery.show = false;
     char menuOption;
 askAgain:
-    menuOption = gb.menu(startMenu, sizeof(startMenu) / sizeof(startMenu[0]));
+    menuOption = showStartMenu();
     switch (menuOption) {
-    case -1:
-        goto start;
     case 0:
         // Play: start a new game with the loaded settings
         startGame();
@@ -767,10 +792,8 @@ askAgain:
         phase = Phase::Setup;
         break;
     case 2:
-        // displayStatistics();
-        goto askAgain;
     case 3:
-        // displayHelp();
+        // displayStatistics(); / displayHelp();
         goto askAgain;
     }
 }
