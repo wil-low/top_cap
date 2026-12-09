@@ -173,6 +173,13 @@ void initGame(uint8_t posIndex) {
 // Move to the next phase based on the current game state.
 void advanceTurn() {
     if (gameState.winner != Piece::None) {
+        // count the win for the winner: Bottle0/Bottle1 mean the mover
+        // (still curPlayer here) captured the base
+        bool p1Won =
+            gameState.winner == Piece::P1 || gameState.winner == Piece::Bottle1;
+        players[p1Won ? 1 : 0].games_won++;
+        players[0].games_total++;
+        players[1].games_total++;
         phase = Phase::GameOver;
     } else if (isAi(curPlayer(gameState))) {
         phase = Phase::AiTurn;
@@ -274,6 +281,18 @@ void drawLevelBadge(uint8_t x, uint8_t y, AI_Level level) {
                 gb.display.drawPixel(x + bit, y + row);
 }
 
+void drawGamesWon(uint8_t x, uint16_t value) {
+    if (value > 999)
+        value = 999; // 3 digits max
+    if (value < 10)
+        x += 4;
+    else if (value < 100)
+        x += 2;
+    gb.display.cursorX = x;
+    gb.display.cursorY = (LCDHEIGHT - 5) / 2;
+    gb.display.print(value);
+}
+
 void drawPieceSelection(Piece player) {
     // whose turn is; at game over, blink the winner's text on a 1 s cadence
     bool blinkWinnerOff = gameState.winner != Piece::None &&
@@ -290,20 +309,23 @@ void drawPieceSelection(Piece player) {
         gb.display.print(F("P0"));
     }
     if (!blinkWinnerOff || winner != 1) {
-        gb.display.cursorX = 72;
+        gb.display.cursorX = 73;
         gb.display.cursorY = 5;
         gb.display.print(F("P1"));
     }
+    // win counts, vertically centered and aligned with the P0/P1 texts
+    drawGamesWon(2, players[0].games_won);
+    drawGamesWon(71, players[1].games_won);
 
     if (player == Piece::P0)
         gb.display.drawFastHLine(4, 45, 7);
     else
-        gb.display.drawFastHLine(72, 12, 7);
+        gb.display.drawFastHLine(73, 12, 7);
 
     // level badges in the screen corners: P0's above the bottom-left text,
     // P1's below the top-right text
     drawLevelBadge(6, 34, players[0].level);
-    drawLevelBadge(74, 1, players[1].level);
+    drawLevelBadge(75, 1, players[1].level);
     if (gameState.winner != Piece::None)
         return;
 
@@ -521,6 +543,11 @@ void handleSetup() {
         players[1].level = static_cast<AI_Level>(p1Sel + 1);
         startPosition = posSel;
         applySpeed();
+        // a new match from the setup screen resets the win counts
+        players[0].games_won = 0;
+        players[1].games_won = 0;
+        players[0].games_total = 0;
+        players[1].games_total = 0;
         initGame(startPosition);
     }
 }
