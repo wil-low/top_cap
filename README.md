@@ -18,7 +18,7 @@ no legal move on your turn, you lose. A light game with real puzzle depth.
   Gamebuino Classic; all four levels run the same minimax engine with
   different search depth, beam width, evaluation noise and blunder rates
   ([doc/strategy.md](doc/strategy.md)). AI-vs-AI games also work
-- 16 start layouts selectable in-game
+- 32 start layouts selectable in-game
 - Adjustable speed, persistent settings (EEPROM), win statistics
 - Animated AI moves (replayed as button presses) and piece slides
 - In-game help pages covering the rules

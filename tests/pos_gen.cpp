@@ -100,7 +100,7 @@ static void printDiagram(const GameState &gs) {
 
 int main() {
     // De-dup set: the start layouts already in core.cpp.
-    const int KNOWN_LAYOUTS = 16; // start layouts already in core.cpp
+    const int KNOWN_LAYOUTS = 32; // start layouts already in core.cpp
     uint8_t known[KNOWN_LAYOUTS][4][2];
     for (int i = 0; i < KNOWN_LAYOUTS; ++i)
         existingCells(i, known[i]);

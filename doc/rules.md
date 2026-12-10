@@ -53,7 +53,7 @@ This movement must stay within the grid, and cannot land on or pass over either:
 
 ## Setup Variants
 
-The game offers 16 starting layouts (numbers `00`–`15` on the setup screen).
+The game offers 32 starting layouts (numbers `00`–`31` on the setup screen).
 After your first game, try some of them! The three classic variants are
 diagrammed below (layout `#00`–`#02`); see
 [start_positions.md](start_positions.md) for how the full set was designed.
