@@ -42,9 +42,14 @@ is compiled directly by these tests — the same code the sketch runs.
   layouts read from stdin (one per line: `x0 y0 x1 y1 x2 y2 x3 y3`, P0 cells;
   P1 is the 180° rotation). Re-checks the pos_gen quality criteria, then
   plays N mirror games with one AI level and reports opening-move counts,
-  bottle distances and P0/P1/draw results. Used to pick balanced, interesting
-  layouts — see `doc/start_positions.md`. Build manually (see the file
-  header): `./pos_eval [level=4] [games=8] [turnLimit=200] < cells.txt`.
+  bottle distances and P0/P1/draw results (`draw` = games hitting the move
+  limit; games never draw otherwise). Runs are deterministic and the AI
+  noise stream continues across games *within one process*, so a layout's
+  measured share wanders ~±3 % between runs — use 512 games per level at L4
+  and L2 for final decisions and don't chase differences below that.
+  Used to pick balanced, interesting layouts — see `doc/start_positions.md`. Build
+  manually (see the file header): `./pos_eval [level=4] [games=8]
+  [turnLimit=200] < cells.txt`.
 - `run.sh` — build `ai_matrix`/`ai_anim`/`ai_capture`/`ai_legal`/`ai_params`
   against the sketch's `core.cpp`, run the three regression tests plus
   `ai_params`, then the matrix.

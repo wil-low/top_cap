@@ -8,7 +8,13 @@
 //     bottle, no 1-move capture) and skips failing ones ("SKIP"),
 //   * plays N mirror games with the given AI level and reports the result
 //     line: opening moves per side, min bottle distance, P0/P1 wins and
-//     move-limit draws.
+//     move-limit games ("draw": games never draw, they end by capture or by
+//     the side left without a legal move).
+//
+// Runs are deterministic and the AI noise stream continues from game to
+// game within one process, so a layout's measured share wanders by about
+// ±3 % between runs. For final pick decisions use 512 games per level at
+// L4 and L2 (short samples mislead badly).
 //
 // See doc/start_positions.md for the position-picking workflow.
 //
