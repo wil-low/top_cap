@@ -12,10 +12,11 @@ enum class Phase : uint8_t {
     HumanTurn,
     AiTurn,
     GameOver,
-    Help // help pages; BTN_A returns to the start or pause menu
+    Help // help pages; BTN_A/BTN_C return to the game or the start menu
 };
 
-// Which menu BTN_A on the help screen returns to.
+// Where the help screen was opened from: BTN_A/BTN_C return to the game
+// when opened from the pause menu, or re-display the start menu.
 enum class HelpSource : uint8_t {
     StartMenu,
     PauseMenu
@@ -53,6 +54,10 @@ uint8_t dirSel = 0;
 
 uint8_t startPosition = 0;
 Phase phase = Phase::Setup;
+// The game phase to resume when leaving the pause menu; saved when the
+// menu is opened from the board, kept across a Help visit (where phase
+// is Help) so Resume returns to the game instead of the help screen.
+Phase boardPhase = Phase::HumanTurn;
 
 // Help screen state: current page and the menu BTN_A returns to.
 uint8_t helpPage = 0;
@@ -159,8 +164,9 @@ void loop() {
             phase != Phase::Help) {
             handlePause();
         }
-        if (slideActive) {
-            // a confirmed move slides into place before it is committed
+        if (slideActive && phase != Phase::Help && phase != Phase::Setup) {
+            // a confirmed move slides into place before it is committed;
+            // the slide is frozen while the help/setup screens are shown
             if (++slideFrame >= slideFrames) {
                 slideActive = false;
                 gameState = slideState;
@@ -725,6 +731,10 @@ void adjustDirSel() {
 // Pause menu on the board (BTN_C): Resume continues the game, Help opens
 // the help pages, Exit leaves the game and shows the start menu.
 void handlePause() {
+    // Remember the game phase so Resume returns to the game even after
+    // visiting Help (where phase is Help and must not be saved over).
+    if (phase != Phase::Help)
+        boardPhase = phase;
     char opt = showPauseMenu();
     switch (opt) {
     case 2:
@@ -733,6 +743,10 @@ void handlePause() {
     case 3:
         enterSetup();
         runStartMenu();
+        break;
+    default:
+        // Resume / Statistics / cancel: return to the game
+        phase = boardPhase;
         break;
     }
 }
@@ -768,8 +782,10 @@ void openHelp(HelpSource source) {
     phase = Phase::Help;
 }
 
-// Navigate the help pages: LEFT/RIGHT flip pages, BTN_A returns to the
-// menu the help was opened from.
+// Navigate the help pages: LEFT/RIGHT flip pages. BTN_A and BTN_C return
+// to the game when the help was opened from the pause menu (resume
+// directly, no pause menu in between), or re-display the start menu when
+// it was opened from there.
 void handleHelp() {
     if (gb.buttons.pressed(BTN_LEFT)) {
         if (helpPage > 0)
@@ -781,7 +797,7 @@ void handleHelp() {
         if (helpSource == HelpSource::StartMenu)
             runStartMenu();
         else
-            handlePause(); // re-display the pause menu
+            phase = boardPhase; // resume the game directly
     }
 }
 

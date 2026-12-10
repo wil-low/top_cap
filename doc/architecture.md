@@ -93,7 +93,12 @@ rotation, derived by the accessor.
   `AI_DELAY_FRAMES` entry scaled by SPEED, so the position is visible; else `HumanTurn`.
 - `initGame()` computes the starting phase from the levels picked on the
   setup screen; the pause menu's Exit runs `enterSetup()` (cancels any
-  running move animations) and shows the start menu. The setup selections
+  running move animations) and shows the start menu. The pause menu remembers
+  the game phase it was opened from (`boardPhase`); Resume restores it, so a
+  Help visit from the pause menu cannot leave the game stuck on the help
+  screen; BTN_A/BTN_C on a help screen opened from the pause menu resume the
+  game directly. A running slide animation is frozen while the help screen is shown
+  and only committed when the game phase is active again. The setup selections
   are saved to EEPROM (one byte per row, addresses 0–3) when leaving the
   setup screen and loaded at boot.
 - At game over, the winner's P0/P1 text blinks on a 1 s cadence (baseline;
