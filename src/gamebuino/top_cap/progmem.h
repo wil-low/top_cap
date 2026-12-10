@@ -144,6 +144,10 @@ const HelpPage helpPages[] = {
 
 // Setup choices: 1-char, packed in a string (no per-choice pointer).
 #define NUM_CHOICES(a) (sizeof(a) - 1)
+// Statistics table header: the first player's choices column by column
+// (H = human, 1-4 = AI levels); the rows are the second player's.
+const char statsHeader[] PROGMEM = "H1234";
+
 const char p0Choices[] PROGMEM = "H1234";
 const char p1Choices[] PROGMEM = "1234";
 const char speedChoices[] PROGMEM = "1234";

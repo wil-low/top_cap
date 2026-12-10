@@ -12,12 +12,14 @@ enum class Phase : uint8_t {
     HumanTurn,
     AiTurn,
     GameOver,
-    Help // help pages; BTN_A/BTN_C return to the game or the start menu
+    Help,      // help pages; BTN_A/BTN_C return to game or start menu
+    Statistics // win matrix; BTN_A/BTN_C return like on the help screens
 };
 
-// Where the help screen was opened from: BTN_A/BTN_C return to the game
-// when opened from the pause menu, or re-display the start menu.
-enum class HelpSource : uint8_t {
+// Where a full-screen page (help/statistics) was opened from: BTN_A/BTN_C
+// return to the game when opened from the pause menu, or re-display the
+// start menu.
+enum class ScreenSource : uint8_t {
     StartMenu,
     PauseMenu
 };
@@ -61,7 +63,9 @@ Phase boardPhase = Phase::HumanTurn;
 
 // Help screen state: current page and the menu BTN_A returns to.
 uint8_t helpPage = 0;
-HelpSource helpSource = HelpSource::StartMenu;
+ScreenSource helpSource = ScreenSource::StartMenu;
+// Statistics screen: the menu BTN_A returns to.
+ScreenSource statsSource = ScreenSource::StartMenu;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
 
@@ -161,12 +165,14 @@ void loop() {
     if (gb.update()) {
         // BTN_C on the board opens the pause menu
         if (gb.buttons.pressed(BTN_C) && phase != Phase::Setup &&
-            phase != Phase::Help) {
+            phase != Phase::Help && phase != Phase::Statistics) {
             handlePause();
         }
-        if (slideActive && phase != Phase::Help && phase != Phase::Setup) {
+        if (slideActive && phase != Phase::Help && phase != Phase::Statistics &&
+            phase != Phase::Setup) {
             // a confirmed move slides into place before it is committed;
-            // the slide is frozen while the help/setup screens are shown
+            // the slide is frozen while the help/setup/statistics screens
+            // are shown
             if (++slideFrame >= slideFrames) {
                 slideActive = false;
                 gameState = slideState;
@@ -193,12 +199,17 @@ void loop() {
             case Phase::Help:
                 handleHelp();
                 break;
+            case Phase::Statistics:
+                handleStatistics();
+                break;
             }
         }
         if (phase == Phase::Setup)
             drawSetup();
         else if (phase == Phase::Help)
             drawHelp();
+        else if (phase == Phase::Statistics)
+            drawStatistics();
         else
             drawBoard();
     }
@@ -732,30 +743,33 @@ void adjustDirSel() {
 // the help pages, Exit leaves the game and shows the start menu.
 void handlePause() {
     // Remember the game phase so Resume returns to the game even after
-    // visiting Help (where phase is Help and must not be saved over).
-    if (phase != Phase::Help)
+    // visiting Help/Statistics (where phase is not the game phase and must
+    // not be saved over).
+    if (phase != Phase::Help && phase != Phase::Statistics)
         boardPhase = phase;
     char opt = showPauseMenu();
     switch (opt) {
+    case 1:
+        openStats(ScreenSource::PauseMenu);
+        break;
     case 2:
-        openHelp(HelpSource::PauseMenu);
+        openHelp(ScreenSource::PauseMenu);
         break;
     case 3:
         enterSetup();
         runStartMenu();
         break;
     default:
-        // Resume / Statistics / cancel: return to the game
+        // Resume / cancel: return to the game
         phase = boardPhase;
         break;
     }
 }
 
 // Run the start menu until the player picks an option: Play starts the
-// game, Settings goes to the setup screen, Help opens the help pages;
-// Statistics is not implemented yet and re-displays the menu. Selecting
-// Help or returning from the help screen leaves this function via the
-// corresponding phase.
+// game, Settings goes to the setup screen, Statistics opens the statistics
+// screen, Help opens the help pages. Selecting Help/Statistics or returning
+// from those screens leaves this function via the corresponding phase.
 void runStartMenu() {
     while (true) {
         char opt = showStartMenu();
@@ -767,16 +781,23 @@ void runStartMenu() {
             phase = Phase::Setup;
             return;
         case 2:
-            break; // Statistics: re-display the menu
+            openStats(ScreenSource::StartMenu);
+            return;
         case 3:
-            openHelp(HelpSource::StartMenu);
+            openHelp(ScreenSource::StartMenu);
             return;
         }
     }
 }
 
+// Show the statistics screen, remembering which menu BTN_A returns to.
+void openStats(ScreenSource source) {
+    statsSource = source;
+    phase = Phase::Statistics;
+}
+
 // Show the help pages, remembering which menu BTN_A returns to.
-void openHelp(HelpSource source) {
+void openHelp(ScreenSource source) {
     helpSource = source;
     helpPage = 0;
     phase = Phase::Help;
@@ -794,10 +815,49 @@ void handleHelp() {
         if (helpPage + 1 < NUM_HELP_PAGES)
             ++helpPage;
     } else if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
-        if (helpSource == HelpSource::StartMenu)
+        if (helpSource == ScreenSource::StartMenu)
             runStartMenu();
         else
             phase = boardPhase; // resume the game directly
+    }
+}
+
+// The statistics screen has no navigation: BTN_A/BTN_C return to the game
+// when it was opened from the pause menu, or re-display the start menu.
+void handleStatistics() {
+    if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
+        if (statsSource == ScreenSource::StartMenu)
+            runStartMenu();
+        else
+            phase = boardPhase; // resume the game directly
+    }
+}
+
+// Draw the statistics screen: a placeholder win matrix — the header row
+// labels the first player's choices (H, 1-4), the row labels the second
+// player's (1-4), and every cell shows "00". No real data is recorded yet.
+void drawStatistics() {
+    gb.display.setColor(BLACK);
+    // table geometry: two glyph columns per cell plus a 1 px gap; the
+    // single-char header labels are centered over their 2-char cell
+    const uint8_t pitch = 2 * gb.display.fontWidth + 1;
+    const uint8_t labelX = 4;
+    const uint8_t headerY = 2;
+    const uint8_t rowPitch = gb.display.fontHeight + 1;
+    for (uint8_t i = 0; i < 5; ++i) {
+        gb.display.cursorX =
+            labelX + (i + 1) * pitch + gb.display.fontWidth / 2;
+        gb.display.cursorY = headerY;
+        gb.display.print((char)pgm_read_byte(&statsHeader[i]));
+    }
+    for (uint8_t row = 0; row < 4; ++row) {
+        gb.display.cursorX = labelX;
+        gb.display.cursorY = headerY + (row + 1) * rowPitch;
+        gb.display.print((char)('1' + row));
+        for (uint8_t i = 0; i < 5; ++i) {
+            gb.display.cursorX = labelX + (i + 1) * pitch;
+            gb.display.print(F("00"));
+        }
     }
 }
 

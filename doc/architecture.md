@@ -42,7 +42,7 @@ All state is plain-POD structs, so state snapshots are simple assignments
 | `Piece` | `None`, `P0`, `P1`, `Bottle0`, `Bottle1` — board cell occupancy |
 | `Direction` | 8 compass directions; bit index *k* = `(1 << k)` bitmask |
 | `AI_Level` | `Human`, `L1`, `L2`, `L3`, `L4` |
-| `Phase` | `Setup`, `HumanTurn`, `AiTurn`, `GameOver` — state machine states |
+| `Phase` | `Setup`, `HumanTurn`, `AiTurn`, `GameOver`, `Help`, `Statistics` — state machine states |
 | `Cell` | `player` + per-piece move data: `distance` (exact step count = adjacent cap count) and `dir` (bitmask of directions this piece can legally move). `player` and `distance` pack 4 bits each; `Cell` is 2 bytes. |
 | `Move` | `{srcX, srcY, dstX, dstY}` — the atomic action the engine and AI exchange. Coordinates pack 4 bits each; `Move` is 2 bytes. |
 | `Player` | `id`, `level`, win/loss counters |
@@ -95,9 +95,11 @@ rotation, derived by the accessor.
   setup screen; the pause menu's Exit runs `enterSetup()` (cancels any
   running move animations) and shows the start menu. The pause menu remembers
   the game phase it was opened from (`boardPhase`); Resume restores it, so a
-  Help visit from the pause menu cannot leave the game stuck on the help
-  screen; BTN_A/BTN_C on a help screen opened from the pause menu resume the
-  game directly. A running slide animation is frozen while the help screen is shown
+  Help/Statistics visit from the pause menu cannot leave the game stuck on
+  the help or statistics screen; BTN_A/BTN_C on a help or statistics screen
+  opened from the pause menu resume the game directly, and the same buttons
+  re-display the start menu when the screen was opened from there. A running
+  slide animation is frozen while the help/statistics screens are shown
   and only committed when the game phase is active again. The setup selections
   are saved to EEPROM (one byte per row, addresses 0–3) when leaving the
   setup screen and loaded at boot.
