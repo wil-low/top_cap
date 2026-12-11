@@ -40,6 +40,10 @@ const uint8_t AI_DELAY_FRAMES[4] = {20, 14, 8, 4};
 // on a 1 s cadence at game over (baseline; scaled by the SPEED setup row).
 const uint16_t OVERLAY_PERIOD_FRAMES = 20; // 20 frames on + 20 frames off
 
+// Fixed blink half-period (frames, not scaled by SPEED) of the active-player
+// underline while P0 is a Human.
+const uint8_t HUMAN_MARKER_BLINK_FRAMES = 16; // 16 frames on + 16 frames off
+
 // AI-vs-AI games restart automatically after the winner text has blinked this
 // many times (one blink = 1 s shown + 1 s hidden), keeping the setup.
 const uint8_t AI_RESTART_BLINKS = 3;
@@ -489,16 +493,25 @@ void drawPieceSelection(Piece player) {
     drawGamesWon(2, players[0].games_won);
     drawGamesWon(71, players[1].games_won);
 
-    // active-player marker: a line under the P0/P1 text that grows
-    // 1→7 px (full width) and restarts, one stage per drawn frame; held at
-    // full width once the AI's move is chosen — through the key-replay
-    // animation and the slide (the search/selection is done)
-    const uint8_t markerWidth =
-        (slideActive || aiAnimActive) ? 7 : (uint8_t)(gb.frameCount % 7) + 1;
-    if (player == Piece::P0)
-        gb.display.drawFastHLine(4, 45, markerWidth);
-    else
+    // active-player marker: for a human P0, the underline blinks on a fixed
+    // HUMAN_MARKER_BLINK_FRAMES cadence (not scaled by SPEED); otherwise it's
+    // a line that grows 1→7 px (full width) and restarts, one stage per
+    // drawn frame, held at full width once the AI's move is chosen — through
+    // the key-replay animation and the slide (the search/selection is done)
+    uint8_t markerWidth;
+    bool markerVisible = true;
+    if (player == Piece::P0 && players[0].level == AI_Level::Human)
+        markerVisible = (gb.frameCount / HUMAN_MARKER_BLINK_FRAMES) % 2 == 0;
+    if (markerVisible)
+        markerWidth = (slideActive || aiAnimActive || player == Piece::P0)
+                          ? 7
+                          : (uint8_t)(gb.frameCount % 7) + 1;
+    if (player == Piece::P0) {
+        if (markerVisible)
+            gb.display.drawFastHLine(4, 45, markerWidth);
+    } else {
         gb.display.drawFastHLine(73, 12, markerWidth);
+    }
 
     // level badges in the screen corners: P0's above the bottom-left text,
     // P1's below the top-right text
