@@ -1065,18 +1065,21 @@ void drawStatistics() {
 // Draw one help page: a centered title, the body text (wrapped), and
 // left/right arrows on pages that have a neighbor.
 void drawHelp() {
-    const HelpPage &page = helpPages[helpPage];
+    // the page table lives in flash, so fetch the string pointers with
+    // pgm_read_word before using them
+    const char *title = (const char *)pgm_read_word(&helpPages[helpPage].title);
+    const char *text = (const char *)pgm_read_word(&helpPages[helpPage].text);
     gb.display.clear();
 
-    const uint8_t titleLen = strlen_P(page.title);
+    const uint8_t titleLen = strlen_P(title);
     gb.display.cursorX = (LCDWIDTH - (titleLen - 1) * gb.display.fontWidth) / 2;
     gb.display.cursorY = 1;
-    gb.display.print((const __FlashStringHelper *)page.title);
+    gb.display.print((const __FlashStringHelper *)title);
 
     gb.display.textWrap = true;
     gb.display.cursorX = 0;
     gb.display.cursorY = 12;
-    gb.display.print((const __FlashStringHelper *)page.text);
+    gb.display.print((const __FlashStringHelper *)text);
     gb.display.textWrap = false; // keep other screens unwrapped
 
     if (helpPage > 0)

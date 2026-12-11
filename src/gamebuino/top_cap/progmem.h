@@ -55,7 +55,8 @@ const char *const statsResetMenu[] PROGMEM = {optResetStats, optCancel};
 
 // Help page: a title (< 12 chars) and text (< 80 chars, \n = newline).
 // The texts live in PROGMEM (individual arrays, since PSTR/F are not
-// allowed in global initializers).
+// allowed in global initializers); the page table itself is PROGMEM too,
+// so its pointer members must be read with pgm_read_word.
 struct HelpPage {
     const char *title; // PROGMEM string
     const char *text;  // PROGMEM string
@@ -135,7 +136,7 @@ const char helpText8[] PROGMEM =
 
 // clang-format on
 
-const HelpPage helpPages[] = {
+const HelpPage helpPages[] PROGMEM = {
     {helpTitles[0], helpText0}, {helpTitles[1], helpText1},
     {helpTitles[2], helpText2}, {helpTitles[3], helpText3},
     {helpTitles[4], helpText4}, {helpTitles[5], helpText5},
