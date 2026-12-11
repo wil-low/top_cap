@@ -166,7 +166,7 @@ bool isAi(Piece player) {
 const AIConfig aiConfigs[4] DATA_PROGMEM = {
     // L1: rollout search — plays each root move out to a win/stalemate (or
     // the ply cap); noise/blunder knobs match L2's for a fair comparison
-    {AIStrategy::Rollout, 0, 0, 10, 25, 1, 64},
+    {AIStrategy::Rollout, 0, 0, 10, 25, 4, 64},
     {AIStrategy::Minimax, 2, 0, 10, 25, 4, 0}, // L2: opponent's best reply
     {AIStrategy::Minimax, 3, 6, 4, 10, 4, 0},  // L3: 3-ply search, beam 6
     {AIStrategy::Minimax, 4, 6, 4, 5, 4, 0},   // L4: full strength
@@ -403,9 +403,9 @@ static __attribute__((noinline)) int16_t aiRollout(GameState &board,
 
 // Root search for Rollout levels: snapshot the root moves (applyMove
 // clobbers the validMoves global), play every one out with aiRollout and
-// keep the best. Blunder/debut handling: blunders happen in aiSearch before
-// dispatch; debuts are not special-cased (L1 always picks the best, noise
-// varies the rest).
+// keep the best. Blunders happen in aiSearch before dispatch; the debut
+// top-pick works exactly like on the minimax path (scores are already
+// computed per root move, so collecting them for the partial sort is free).
 static __attribute__((noinline)) Move aiRolloutSearch(const GameState &gs,
                                                       const AIConfig &cfg) {
     // aiProbeStack(); // debug: see aiMinFreeStack note at the top
@@ -417,6 +417,12 @@ static __attribute__((noinline)) Move aiRolloutSearch(const GameState &gs,
     Move *moves = aiMoveLists[0];
     for (uint8_t i = 0; i < count; ++i)
         moves[i] = validMoves[i];
+    // debut = the side to move's first move of the game (same condition as
+    // the minimax path)
+    const bool debut = cfg.debutPick > 1 &&
+                       (rootColor == Piece::P0 ? !(gs.p0Moved || gs.p1Moved)
+                                               : (gs.p0Moved && !gs.p1Moved));
+    int16_t *scores = aiRootScores;
     Move bestMove = moves[0];
     int16_t bestScore = -AI_INF;
     for (uint8_t i = 0; i < count; ++i) {
@@ -430,10 +436,30 @@ static __attribute__((noinline)) Move aiRolloutSearch(const GameState &gs,
                              1, true);
         else
             score = aiRollout(cloned, rootColor, cfg);
+        if (debut)
+            scores[i] = score;
         if (score > bestScore) {
             bestScore = score;
             bestMove = moves[i];
         }
+    }
+    if (debut) {
+        // partial sort: the cfg.debutPick highest scores first (ties in
+        // arbitrary order), then pick one uniformly at random
+        uint8_t pick = cfg.debutPick;
+        if (pick > count)
+            pick = count;
+        for (uint8_t a = 0; a < pick; ++a)
+            for (uint8_t b = a + 1; b < count; ++b)
+                if (scores[b] > scores[a]) {
+                    int16_t ts = scores[a];
+                    scores[a] = scores[b];
+                    scores[b] = ts;
+                    Move tm = moves[a];
+                    moves[a] = moves[b];
+                    moves[b] = tm;
+                }
+        return moves[rand() % pick];
     }
     return bestMove;
 }

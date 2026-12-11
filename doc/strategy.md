@@ -54,7 +54,7 @@ table (`core.h`/`core.cpp`):
 
 | Level | depth | beam | noise (±1/16 pt) | blunder ε | debut picks | character |
 |-------|-------|------|------------------|-----------|-------------|-----------|
-| L1 | rollout ≤ 64 plies | — | ±10 | 25% | 1 | plays each move out to a win/stalemate, L2-style knobs |
+| L1 | rollout ≤ 64 plies | — | ±10 | 25% | 4 | plays each move out to a win/stalemate, L2-style knobs |
 | L2 | 2 | all | ±10 | 25% | 4 | sees the opponent's best reply |
 | L3 | 3 | 6 | ±4 | 10% | 4 | 3-ply tactician, rare blunders |
 | L4 | 4 | 6 | ±4 | 5% | 4 | full strength, occasional slips |
@@ -244,10 +244,12 @@ Key properties:
 - **Noise semantics** — wins rank with `winScore` (never jittered); only
   ply-capped, undecided rollouts get the jittered leaf evaluation, so
   `cfg.noise` blurs exactly what the policy could not decide.
-- **Shared knobs** — `blunderPct` and the debut handling run in `aiSearch`
-  before dispatch, so L1 keeps the same root-level sloppiness machinery as
-  the minimax levels (L1 currently borrows L2's noise/blunder values for a
-  fair engine comparison).
+- **Shared knobs** — `blunderPct` runs in `aiSearch` before dispatch, and
+  the debut top-pick works exactly like on the minimax path (the rollout
+  scores are already computed per root move, so the partial sort is free),
+  so L1 keeps the same root-level variety machinery as the minimax levels
+  (L1 currently borrows L2's noise/blunder values for a fair engine
+  comparison).
 
 ## Comparison Table
 

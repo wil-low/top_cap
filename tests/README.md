@@ -86,22 +86,23 @@ The game itself has no turn limit.
 
 ## Known results (500 games per line unless noted)
 
-All four levels share one minimax engine, tuned by `AIConfig` (see
-`doc/strategy.md`); the ladder below is the resulting strength ramp.
+L2–L4 share one minimax engine and L1 plays the rollout engine (all tuned
+by `AIConfig`, see `doc/strategy.md`); the ladder below is the resulting
+strength ramp (L1 rows include its rollout search and debut variety).
 Rows read "A vs B" with A as P0 (first player) — `run.sh` plays every
 pairing in both seats; the result column is the first player's win rate.
 
 | Match (P0 first) | P0 wins | Captures / stuck endings |
 |------------------|---------|--------------------------|
-| L1 vs random | 91% | 65/35 |
-| random vs L1 | 10.5% | 61/39 |
-| L1 vs L1 (mirror) | 46.5% | 62/38 |
-| L1 vs L2 | 24.5% | 72/28 |
-| L2 vs L1 | 76% | 71/29 |
-| L1 vs L3 | 9% | 85/15 |
-| L3 vs L1 | 89% | 81/19 |
-| L1 vs L4 | 3% | 83/17 |
-| L4 vs L1 | 97% | 79/21 |
+| L1 vs random | 92% | 86/14 |
+| random vs L1 | 6% | 89/11 |
+| L1 vs L1 (mirror) | 52% | 77/23 |
+| L1 vs L2 | 42% | 67/33 |
+| L2 vs L1 | 55% | 69/31 |
+| L1 vs L3 | 21% | 78/22 |
+| L3 vs L1 | 80% | 76/24 |
+| L1 vs L4 | 6% | 67/33 |
+| L4 vs L1 | 94% | 69/31 |
 | L2 vs L3 | 21% | 81/19 |
 | L3 vs L2 | 80% | 82/18 |
 | L2 vs L4 | 6% | 80/20 |
@@ -111,10 +112,10 @@ pairing in both seats; the result column is the first player's win rate.
 | L3 vs L3 (mirror) | 54% | 86/14 |
 | L4 vs L4 (mirror) | 47% | 67/33 |
 
-Bottle capture is the dominant ending everywhere (~61–91% of finished
-games); stalemate wins cluster at the sloppy levels (L1-involved and
-L4-mirror lines). The seats matter little: swapping sides moves win rates
-by about a point (e.g. L2 beats L1 76% first / 75.5% second).
+Bottle capture is the dominant ending everywhere (~67–91% of finished
+games); stalemate wins cluster at the close lines (L1 vs L2/L4 ~31–33%,
+L4 mirror 33%). The seats matter little: swapping sides moves win rates by
+a few points (e.g. L3 beats L1 80% first / 79% second).
 
 ## Note: old L3 results were buggy
 
