@@ -92,7 +92,7 @@ uint8_t slideFrames;         // frames of the piece slide animation
 uint8_t overlayPeriodFrames; // game-over winner-text blink half-period
 
 // Settings persisted in EEPROM: one byte per setup row, written when
-// leaving the settings screen (handleSetup, BTN_A) and read at boot.
+// the game starts from the setup screen (startGame) and read at boot.
 // The Gamebuino library does not use EEPROM, so the whole space is free.
 #define EEPROM_ADDR_P0SEL 0
 #define EEPROM_ADDR_P1SEL 1
@@ -666,8 +666,8 @@ void enterSetup() {
     aiAnimActive = false;
 }
 
-// Start a new game with the current setup selections (settings screen
-// BTN_A, or the title menu's Play).
+// Start a new game with the current setup selections (setup screen
+// BTN_A).
 void startGame() {
     players[0].level =
         p0Sel == 0 ? AI_Level::Human : static_cast<AI_Level>(p0Sel);
@@ -693,8 +693,11 @@ void handleSetup() {
     } else if (gb.buttons.pressed(BTN_RIGHT)) {
         adjustSetupSel(1);
     } else if (gb.buttons.pressed(BTN_A)) {
-        // leave the settings screen: save and return to the start menu
-        saveSettings();
+        // start the game with the current selections
+        startGame();
+    } else if (gb.buttons.pressed(BTN_C)) {
+        // back to the start menu; keep the current selections in RAM
+        // (saveSettings is skipped, EEPROM keeps the last saved values)
         runStartMenu();
     }
 }
@@ -794,6 +797,11 @@ void drawSetup() {
     drawPositionPreview(gb.display.cursorX + 2, 24, posSel);
     drawSetupRow(33, setupRow == 3, F("SPEED   "), speedChoices,
                  NUM_CHOICES(speedChoices), speedSel, 8);
+    // footer: BTN_A starts the game
+    const uint8_t footerLen = strlen_P(setupFooter);
+    gb.display.cursorX = LCDWIDTH - footerLen * gb.display.fontWidth;
+    gb.display.cursorY = 41;
+    gb.display.print((const __FlashStringHelper *)setupFooter);
 }
 
 void adjustDirSel() {
@@ -837,24 +845,22 @@ void handlePause() {
     }
 }
 
-// Run the start menu until the player picks an option: Play starts the
-// game, Settings goes to the setup screen, Statistics opens the statistics
-// screen, Help opens the help pages. Selecting Help/Statistics or returning
-// from those screens leaves this function via the corresponding phase.
+// Run the start menu until the player picks an option: Play opens the
+// setup screen (BTN_A there starts the game), Statistics opens the
+// statistics screen, Help opens the help pages. Selecting Help/Statistics
+// or returning from those screens leaves this function via the
+// corresponding phase.
 void runStartMenu() {
     while (true) {
         char opt = showStartMenu();
         switch (opt) {
         case 0:
-            startGame();
-            return;
-        case 1:
             phase = Phase::Setup;
             return;
-        case 2:
+        case 1:
             openStats(ScreenSource::StartMenu);
             return;
-        case 3:
+        case 2:
             openHelp(ScreenSource::StartMenu);
             return;
         }

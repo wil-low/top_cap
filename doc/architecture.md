@@ -25,8 +25,8 @@ phase state machine → input handlers → rendering helpers.
 
 - `setup()` — `gb.begin()`, loads the saved settings from EEPROM, seeds
   `rand()` with `gb.frameCount`, shows the title screen and the start menu
-  (Play / Settings / Statistics / Help); Play starts a new game, Settings
-  opens the setup screen.
+  (Play / Statistics / Help); Play opens the setup screen, whose BTN_A
+  starts a new game.
 - `loop()` — on each `gb.update()` tick, dispatches to the handler for the
   current `Phase`, then draws the setup screen or the board. BTN_C on the
   board opens the pause menu (Resume / Statistics / Help / Exit).
@@ -101,8 +101,8 @@ rotation, derived by the accessor.
   re-display the start menu when the screen was opened from there. A running
   slide animation is frozen while the help/statistics screens are shown
   and only committed when the game phase is active again. The setup selections
-  are saved to EEPROM (one byte per row, addresses 0–3) when leaving the
-  setup screen and loaded at boot. The statistics screen shows the
+  are saved to EEPROM (one byte per row, addresses 0–3) when the game
+  starts from the setup screen and loaded at boot. The statistics screen shows the
   finished-game count per player pair (rows = P1's level 1–4, columns = P0's
   choice H/1–4); each cell holds 4 bytes from EEPROM address 4 on — games
   played + games won, 2 bytes each (little-endian), saturating at 65535.

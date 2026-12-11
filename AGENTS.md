@@ -57,10 +57,9 @@ Never use `git add -A` — stage only the specific files you changed.
 
 - Game state is POD-only by design so AI search levels can snapshot with a
   plain struct assignment; keep new state POD-friendly.
-- The app starts on the title screen with the start menu (Play / Settings /
-  Statistics / Help): Play begins a new game with the settings loaded from
-  EEPROM. Settings opens the setup screen (`Phase::Setup`) to pick P0/P1
-  levels, the start layout and the speed; PRESS A there saves the settings
-  and returns to the start menu. BTN_C on the board opens the pause menu
+- The app starts on the title screen with the start menu (Play /
+  Statistics / Help): Play opens the setup screen (`Phase::Setup`) to pick
+  P0/P1 levels, the start layout and the speed; PRESS A there saves the
+  settings and starts the game. BTN_C on the board opens the pause menu
   (Resume / Statistics / Help / Exit); Exit leaves the game and shows the
   start menu.

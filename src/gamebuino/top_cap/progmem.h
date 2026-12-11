@@ -42,14 +42,12 @@ const byte title[] PROGMEM = {
     0x00, 0x00};
 
 const char optPlay[] PROGMEM = "Play";
-const char optSettings[] PROGMEM = "Settings";
 const char optStats[] PROGMEM = "Statistics";
 const char optHelp[] PROGMEM = "Help";
 const char optResume[] PROGMEM = "Resume";
 const char optExit[] PROGMEM = "Exit";
 
-const char *const startMenu[] PROGMEM = {optPlay, optSettings, optStats,
-                                         optHelp};
+const char *const startMenu[] PROGMEM = {optPlay, optStats, optHelp};
 const char *const pauseMenu[] PROGMEM = {optResume, optStats, optHelp, optExit};
 
 // Help page: a title (< 12 chars) and text (< 80 chars, \n = newline).
@@ -155,6 +153,9 @@ const char statsTitles[][13] PROGMEM = {"GAMES: TOTAL", "GAMES: WON  "};
 
 // Statistics footer, shown on both pages: BTN_B resets the counters.
 const char statsFooter[] PROGMEM = "\26 reset";
+
+// Setup-screen footer: BTN_A starts the game.
+const char setupFooter[] PROGMEM = "\25 play";
 
 const char p0Choices[] PROGMEM = "H1234";
 const char p1Choices[] PROGMEM = "1234";
