@@ -36,6 +36,38 @@ Options if it ever matters (e.g. deeper search on slower hardware):
 Decision for now: keep as-is — 73 B of state and the stack headroom are fine
 on the Uno, and the cache keeps the UI layer simple.
 
+## Sparse piece array — store 10 pieces instead of 36 cells
+
+Candidate for a future **depth-5 search**: replace `Cell
+board[BOARD_SIZE][BOARD_SIZE]` (72 B) with an array of the pieces actually
+on the board. Only 8 caps move, but the 2 bottles must stay stored too —
+`applyMove` overwrites the bottle cell with the capturing cap, so the bottle
+piece's identity is part of the state.
+
+- Layout: 10 pieces × 3 B (`x:4|y:4`, `player:4|distance:4`, `dir:8`) =
+  30 B → `GameState` ≈ **31 B** vs. 73 B today (>2x shrink). This subsumes
+  the `Cell::distance`/`dir` removal above — the caches live on pieces
+  naturally.
+- Capture: the cap entry moves onto the bottle coordinates and the bottle
+  entry is dropped (or set `None`), leaving 9 live pieces. Happens once, at
+  game end (`winner != None`), so nothing has to cope with mid-game bottle
+  loss; `winScore(capture, …)` already reads `winner`, not the board.
+- Payoff: `aiMinimax` frame ~105 B → ~60 B (the ~73 B clone dominates);
+  peak search stack ~420 B → ~280 B (`-fstack-usage` numbers, see below).
+  `aiEvaluate`/`updateValidMoves` iterate 8 pieces instead of 36 cells.
+  Coordinate→piece lookup is a trivial ≤10-entry linear scan (no 256 B
+  index table). `Move` stays coordinate-based, so `aiMoveLists`, rollout
+  and the rest of the AI plumbing are untouched.
+- Cost: every `board[x][y]` site changes (~14 in core.cpp, ~6 in
+  top_cap.ino, plus tests); `initBoard`/start-layout tables get rewritten;
+  UI rendering becomes "background, then loop pieces". Loses the readable
+  `gs.board[x][y].player` idiom in rules code.
+
+Decision for now: parked — the profile below shows the search is not the
+bottleneck (the animation replay is) and stack headroom is fine, so the
+payoff only materializes if depth-5 search is ever wanted. `tests/ai_matrix.cpp`
+gives decent regression coverage when it is picked up.
+
 ## L4 search profile — the search is small, the animation is the suspect
 
 Measured with `tests/ai_prof.cpp` (AI_PROF counters in core.cpp), L4 mirror
