@@ -320,7 +320,13 @@ void advanceTurn() {
         players[p1Won ? 1 : 0].games_won++;
         countStatsGame(!p1Won); // persist this pair's finished-game stats
         phase = Phase::GameOver;
-        playSoundVictory();
+        // Bottle0/Bottle1 = base captured -> fanfare; P0/P1 = rival stuck
+        // -> sad-trombone jingle
+        if (gameState.winner == Piece::Bottle0 ||
+            gameState.winner == Piece::Bottle1)
+            playSoundVictory();
+        else
+            playSoundStuck();
     } else if (isAi(curPlayer(gameState))) {
         phase = Phase::AiTurn;
         aiDelay = aiDelayFor(curPlayer(gameState));
@@ -1050,4 +1056,9 @@ void playSoundA() {
 
 void playSoundVictory() {
     gb.sound.playPattern(patternVictory, 0);
+}
+
+// Sad-trombone jingle for a win by stalemate (rival has no move left).
+void playSoundStuck() {
+    gb.sound.playPattern(patternStuck, 0);
 }

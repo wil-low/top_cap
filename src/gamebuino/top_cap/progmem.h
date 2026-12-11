@@ -175,5 +175,9 @@ const uint16_t patternA[] PROGMEM = {0x0045, 0x0118, 0x0000};
 // frames (20 FPS), word = (duration << 8) | (pitch << 2), pitch 63 = rest.
 const uint16_t patternVictory[] PROGMEM = {0x0268, 0x0278, 0x0288, 0x0298,
                                            0x02FC, 0x0288, 0x0698, 0x0000};
+// Sad-trombone "wah wah waaah" for a win by stalemate (rival stuck):
+// descending semitones G5 F#5 F5, then E5 held.
+const uint16_t patternStuck[] PROGMEM = {0x0388, 0x0384, 0x0380, 0x067C,
+                                         0x0000};
 
 #endif // TOP_CAP_PROGMEM_H
