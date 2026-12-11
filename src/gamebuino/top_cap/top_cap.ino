@@ -498,17 +498,18 @@ void drawPieceSelection(Piece player) {
     // a line that grows 1→7 px (full width) and restarts, one stage per
     // drawn frame, held at full width once the AI's move is chosen — through
     // the key-replay animation and the slide (the search/selection is done).
-    // At game over it is simply drawn full width, no animation and no blink.
+    // At game over it is not drawn at all: the winner's blinking P0/P1 text
+    // marks the result instead.
     // "Human P0" is the human's turn; an AI P0 (AI vs AI) must animate like
     // any other AI player, so the level is part of the test.
     bool humanP0 = player == Piece::P0 && players[0].level == AI_Level::Human;
     bool gameWon = gameState.winner != Piece::None;
     uint8_t markerWidth = 0;
-    bool markerVisible = true;
-    if (!gameWon && humanP0)
+    bool markerVisible = !gameWon;
+    if (markerVisible && humanP0)
         markerVisible = (gb.frameCount / HUMAN_MARKER_BLINK_FRAMES) % 2 == 0;
     if (markerVisible)
-        markerWidth = (gameWon || slideActive || aiAnimActive || humanP0)
+        markerWidth = (slideActive || aiAnimActive || humanP0)
                           ? 7
                           : (uint8_t)(gb.frameCount % 7) + 1;
     if (player == Piece::P0) {
