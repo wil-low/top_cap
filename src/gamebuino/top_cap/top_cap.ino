@@ -880,7 +880,7 @@ void drawSetup() {
     // footer: BTN_A starts the game
     const uint8_t footerLen = strlen_P(setupFooter);
     gb.display.cursorX = LCDWIDTH - footerLen * gb.display.fontWidth;
-    gb.display.cursorY = 41;
+    gb.display.cursorY = 42;
     gb.display.print((const __FlashStringHelper *)setupFooter);
 }
 
@@ -1019,9 +1019,9 @@ void drawStatistics() {
     gb.display.setColor(BLACK);
     // table geometry: three glyph columns per cell plus a 1 px gap; the
     // single-char header labels are centered over their 3-glyph cell
-    const uint8_t pitch = 3 * gb.display.fontWidth + 1;
-    const uint8_t labelX = 4;
-    const uint8_t rowPitch = gb.display.fontHeight + 1;
+    const uint8_t pitch = 3 * gb.display.fontWidth + 3;
+    const uint8_t labelX = 2;
+    const uint8_t rowPitch = gb.display.fontHeight;
     // centered page title above the column header
     const uint8_t titleY = 1;
     const uint8_t titleLen = strlen_P(statsTitles[statsPage]);
@@ -1029,14 +1029,14 @@ void drawStatistics() {
     gb.display.cursorY = titleY;
     gb.display.print((const __FlashStringHelper *)statsTitles[statsPage]);
     const uint8_t headerY = titleY + rowPitch;
+    gb.display.cursorY = headerY + 2;
     for (uint8_t i = 0; i < 5; ++i) {
-        gb.display.cursorX = labelX + (i + 1) * pitch + gb.display.fontWidth;
-        gb.display.cursorY = headerY;
+        gb.display.cursorX = (i + 1) * pitch + gb.display.fontWidth - 4;
         gb.display.print((char)pgm_read_byte(&statsHeader[i]));
     }
     for (uint8_t row = 0; row < 4; ++row) {
         gb.display.cursorX = labelX;
-        gb.display.cursorY = headerY + (row + 1) * rowPitch;
+        gb.display.cursorY = headerY + (row + 1) * rowPitch + 2;
         gb.display.print((char)('1' + row));
         for (uint8_t i = 0; i < 5; ++i) {
             uint16_t games = statsGames[row][i];
@@ -1047,7 +1047,7 @@ void drawStatistics() {
             // right-aligned within the 3-glyph cell, no leading zeros
             uint8_t digits = (games > 99) ? 3 : (games > 9) ? 2 : 1;
             gb.display.cursorX =
-                labelX + (i + 1) * pitch + (3 - digits) * gb.display.fontWidth;
+                (i + 1) * pitch + (3 - digits) * gb.display.fontWidth - 4;
             gb.display.print(games);
         }
     }
@@ -1058,7 +1058,7 @@ void drawStatistics() {
     // footer on both pages
     const uint8_t footerLen = strlen_P(statsFooter);
     gb.display.cursorX = LCDWIDTH - footerLen * gb.display.fontWidth;
-    gb.display.cursorY = 41;
+    gb.display.cursorY = 42;
     gb.display.print((const __FlashStringHelper *)statsFooter);
 }
 
