@@ -102,10 +102,10 @@ const char helpText4[] PROGMEM =
 
 const char helpText5[] PROGMEM =
     /*********||*********/
-    " Arrows: move cursor\n"
-    " B: change direction\n"
-    " A: confirm move\n"
-    " C: pause menu";
+    " Arrows: select cell\n\n"
+    " \26  change direction\n"
+    "  \25 confirm move\n"
+    " \27  pause menu";
 
 const char helpText6[] PROGMEM =
     /*********||*********/
@@ -118,7 +118,7 @@ const char helpText6[] PROGMEM =
 const char helpText7[] PROGMEM =
     /*********||*********/
     "   Choose a start\n"
-    "   layout (00-15).\n"
+    "   layout (00-31).\n"
     "    They are all\n"
     "    balanced and\n"
     "  mirror-symmetric.";
