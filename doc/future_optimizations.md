@@ -90,3 +90,31 @@ a static strength rating per level computed once from `ai_matrix`.
 
 Verdict (agreed): skip live Elo for now; revisit only if a promotion ladder
 proves too flat.
+
+## Promotion ladder — grades and/or gated levels over the stats
+
+Companion idea to Elo (skip that for now): give the human player visible
+progression using the per-pair stats that already exist. Two flavors:
+
+**A) Grades without gating** — nothing gets locked; a grade is derived from
+the persisted counters (human-as-P0 wins vs Lx live in `statsGames[Lx-1][0]`)
+and shown on the stats screen ("vs L1: 12W/3L — grade C"). Nearly free:
+no new storage, no setup changes.
+
+**B) Gated ladder** — only L1 open at first; beat it N times to unlock L2,
+and so on. Stronger progression, but real friction:
+
+- Veterans lose the ability to jump straight to L4 (an "unlock all" escape
+  hatch would be needed).
+- `countStatsGame()` indexes `row = players[1].level - 1`, so games where
+  the **AI is P0 and the human is P1 are not recorded** (row wraps to 255 →
+  out-of-range EEPROM write, ignored). Gating would need its own
+  first-player-agnostic counters (e.g. 4 × 2 bytes "wins vs Lx" in EEPROM)
+  rather than reusing the stats matrix.
+- The existing stats reset would re-lock everything — arguably a feature
+  (fresh run), but decide consciously.
+- Threshold tuning: 10 wins is arbitrary; ~3–5 with a visible progress bar
+  ("7/10") probably reads better on the small screen.
+
+Suggested order if picked up: A first (grades everywhere), add B's unlocks
+on the same counters only if A feels too flat.
