@@ -152,11 +152,11 @@ extern Player players[2];
 extern Move validMoves[4 * 8];
 extern uint8_t validMoveCount;
 
-// Debug metric (AVR only, currently disabled): the minimum stack headroom
-// — free bytes between static data and the stack pointer — observed at the
-// deepest points of an AI search. Definition and probe calls are commented
-// out in core.cpp; see the note there to re-enable.
-// extern uint16_t aiMinFreeStack;
+// Debug metric (AVR only): the minimum stack headroom — free bytes between
+// static data and the stack pointer — observed at the deepest points of an
+// AI search. The probe in core.cpp is always compiled in; the corner print
+// in top_cap.ino is toggled by its AI_STACK_PROBE define.
+extern uint16_t aiMinFreeStack;
 
 // Per-search-level move-list snapshots for the L4 search: level 0 is the
 // root, minimax depths 3/2/1 use levels 1/2/3 (a node's list would otherwise

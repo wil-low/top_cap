@@ -1,3 +1,9 @@
+// Set to 1 to print the minimum stack headroom seen during AI searches
+// (aiMinFreeStack, probed in core.cpp) in the bottom-right corner of the
+// board. The probe itself is always compiled in — the cost is a few
+// instructions per search entry — so this only toggles the print.
+#define AI_STACK_PROBE 0
+
 #include "core.h"
 #include "progmem.h"
 #include <EEPROM.h>
@@ -428,13 +434,14 @@ void drawBoard() {
     }
     drawPieceSelection(curPlayer(gameState));
 
-    // Debug (disabled after the stack fix was verified on-device): minimum
-    // stack headroom seen during AI searches — aiMinFreeStack in core.cpp.
-    // Uncomment together with the probe in core.cpp to re-enable.
-    // gb.display.setColor(BLACK);
-    // gb.display.cursorX = LCDWIDTH - 4 * gb.display.fontWidth;
-    // gb.display.cursorY = LCDHEIGHT - gb.display.fontHeight - 1;
-    // gb.display.print(aiMinFreeStack);
+#if AI_STACK_PROBE
+    // Debug: minimum stack headroom seen during AI searches — see the
+    // AI_STACK_PROBE define at the top of this file.
+    gb.display.setColor(BLACK);
+    gb.display.cursorX = LCDWIDTH - 4 * gb.display.fontWidth;
+    gb.display.cursorY = LCDHEIGHT - gb.display.fontHeight - 1;
+    gb.display.print(aiMinFreeStack);
+#endif
 }
 
 // Draw a 3x2 level badge at (x, y).

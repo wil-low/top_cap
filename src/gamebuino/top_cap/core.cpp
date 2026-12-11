@@ -11,27 +11,27 @@
 Player players[2];
 Move validMoves[4 * 8];
 uint8_t validMoveCount;
-// Debug probe (disabled after the stack fix was verified on-device):
-// records the minimum stack headroom — free bytes between static data and
-// the stack pointer, same technique as Gamebuino::getFreeRam — into
-// aiMinFreeStack at the deepest points of the AI search. Uncomment the
-// definition here, the extern in core.h, the aiProbeStack() calls below
-// and the corner print in top_cap.ino to re-enable.
-// uint16_t aiMinFreeStack = 0xFFFF;
-//
-// #if defined(__AVR__)
-// extern int __heap_start;
-// extern int *__brkval;
-// static inline void aiProbeStack() {
-//     int v;
-//     int base = (__brkval != 0) ? (int)__brkval : (int)&__heap_start;
-//     uint16_t freeBytes = (uint16_t)((int)&v - base);
-//     if (freeBytes < aiMinFreeStack)
-//         aiMinFreeStack = freeBytes;
-// }
-// #else
-// static inline void aiProbeStack() {}
-// #endif
+// Debug probe: records the minimum stack headroom — free bytes between
+// static data and the stack pointer, same technique as Gamebuino::getFreeRam
+// — into aiMinFreeStack at the deepest points of the AI search. Always
+// compiled in (a few instructions per search entry); the corner print in
+// top_cap.ino is toggled by its AI_STACK_PROBE define.
+uint16_t aiMinFreeStack = 0xFFFF;
+
+#if defined(__AVR__)
+extern int __heap_start;
+extern int *__brkval;
+static inline void aiProbeStack() {
+    int v;
+    int base = (__brkval != 0) ? (int)__brkval : (int)&__heap_start;
+    uint16_t freeBytes = (uint16_t)((int)&v - base);
+    if (freeBytes < aiMinFreeStack)
+        aiMinFreeStack = freeBytes;
+}
+#else
+static inline void aiProbeStack() {
+}
+#endif
 
 #ifdef AI_PROF
 // Optional profiling counters, compiled in only by tests/ai_prof.cpp
@@ -286,7 +286,7 @@ static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
 static __attribute__((noinline)) int16_t aiRollout(GameState &board,
                                                    Piece rootColor,
                                                    const AIConfig &cfg) {
-    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    aiProbeStack();  // see the aiMinFreeStack note at the top
     uint8_t ply = 2; // the root move was ply 1
     while (ply <= cfg.rolloutPly) {
         const Piece mover = curPlayer(board);
@@ -356,7 +356,7 @@ static struct {
 // noinline keeps its 73-byte clone out of aiSearchStep's frame.
 static __attribute__((noinline)) int16_t aiRootMoveScore(const GameState &gs,
                                                          const Move &m) {
-    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    aiProbeStack(); // see the aiMinFreeStack note at the top
     GameState cloned;
     applyMove(gs, m, cloned);
     if (cloned.winner != Piece::None)
@@ -405,7 +405,7 @@ static bool aiRootFinish(Move *outMove) {
 // and the caller must call aiSearchStep() with the same `gs` until it
 // returns true.
 bool aiSearchBegin(const GameState &gs, const AIConfig &cfg, Move *outMove) {
-    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    aiProbeStack(); // see the aiMinFreeStack note at the top
     if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct) {
         // blunder: a uniformly random legal move, search skipped
         *outMove = validMoves[rand() % validMoveCount];
@@ -483,7 +483,7 @@ Move aiSearch(const GameState &gs, const AIConfig &cfg) {
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
                   uint8_t rootDepth, const AIConfig &cfg) {
-    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    aiProbeStack(); // see the aiMinFreeStack note at the top
 #ifdef AI_PROF
     ++aiNodeCount;
 #endif
