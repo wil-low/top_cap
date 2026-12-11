@@ -46,9 +46,12 @@ const char optStats[] PROGMEM = "Statistics";
 const char optHelp[] PROGMEM = "Help";
 const char optResume[] PROGMEM = "Resume";
 const char optExit[] PROGMEM = "Exit";
+const char optResetStats[] PROGMEM = "Reset statistics";
+const char optCancel[] PROGMEM = "Cancel";
 
 const char *const startMenu[] PROGMEM = {optPlay, optStats, optHelp};
 const char *const pauseMenu[] PROGMEM = {optResume, optStats, optHelp, optExit};
+const char *const statsResetMenu[] PROGMEM = {optResetStats, optCancel};
 
 // Help page: a title (< 12 chars) and text (< 80 chars, \n = newline).
 // The texts live in PROGMEM (individual arrays, since PSTR/F are not

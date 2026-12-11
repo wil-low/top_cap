@@ -868,10 +868,13 @@ void runStartMenu() {
     }
 }
 
-// Show the statistics screen, remembering which menu BTN_A returns to.
+// Show the statistics screen, remembering which menu BTN_A returns to;
+// reloads the total page from EEPROM (countStatsGame bypasses the RAM
+// cache when a game finishes mid-session).
 void openStats(ScreenSource source) {
     statsSource = source;
     statsPage = 0;
+    loadStatsPage();
     phase = Phase::Statistics;
 }
 
@@ -902,9 +905,10 @@ void handleHelp() {
 }
 
 // Navigate the statistics pages like the help pages: LEFT/RIGHT flip
-// between games played and games won. BTN_B resets all counters; BTN_A/BTN_C
-// return to the game when the screen was opened from the pause menu, or
-// re-display the start menu.
+// between games played and games won. BTN_B asks for confirmation
+// (resetStatsMenu) before resetting all counters; BTN_A/BTN_C return to
+// the game when the screen was opened from the pause menu, or re-display
+// the start menu.
 void handleStatistics() {
     if (gb.buttons.pressed(BTN_LEFT)) {
         if (statsPage > 0) {
@@ -917,7 +921,7 @@ void handleStatistics() {
             loadStatsPage(); // the new page's counter lives in EEPROM
         }
     } else if (gb.buttons.pressed(BTN_B)) {
-        resetStats();
+        confirmStatsReset();
     } else if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
         if (statsSource == ScreenSource::StartMenu)
             runStartMenu();
@@ -1016,6 +1020,15 @@ char showStartMenu() {
 // Run the pause menu; returns the chosen option (or -1 when cancelled).
 char showPauseMenu() {
     return gb.menu(pauseMenu, sizeof(pauseMenu) / sizeof(pauseMenu[0]));
+}
+
+// BTN_B on the statistics screen: offer "Reset statistics" / "Cancel";
+// only a confirmed choice wipes every counter.
+void confirmStatsReset() {
+    char opt = gb.menu(statsResetMenu,
+                       sizeof(statsResetMenu) / sizeof(statsResetMenu[0]));
+    if (opt == 0)
+        resetStats();
 }
 
 void showTitle() {
