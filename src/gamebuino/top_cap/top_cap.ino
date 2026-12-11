@@ -64,7 +64,9 @@ Phase boardPhase = Phase::HumanTurn;
 // Help screen state: current page and the menu BTN_A returns to.
 uint8_t helpPage = 0;
 ScreenSource helpSource = ScreenSource::StartMenu;
-// Statistics screen: the menu BTN_A returns to.
+// Statistics screen: current page (0 = games played, 1 = games won) and
+// the menu BTN_A returns to.
+uint8_t statsPage = 0;
 ScreenSource statsSource = ScreenSource::StartMenu;
 uint8_t aiDelay = 0;
 uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
@@ -96,6 +98,73 @@ uint8_t overlayPeriodFrames; // game-over winner-text blink half-period
 #define EEPROM_ADDR_P1SEL 1
 #define EEPROM_ADDR_POSSEL 2
 #define EEPROM_ADDR_SPEEDSEL 3
+// Statistics cells: 4 bytes per cell starting here.
+#define EEPROM_ADDR_STATS 4
+
+// Finished-game statistics per player pair, persisted in EEPROM starting
+// at EEPROM_ADDR_STATS (4 bytes per cell: games played + games won, 2
+// bytes each, little-endian). Index [p1Level - 1][p0Col]: rows = the
+// second player's level (1..4), columns = the first player's choice
+// (0 = H, 1..4 = L1..L4). games_won counts the first player's (P0's)
+// wins in that pair. Only the cell's 4 bytes are rewritten at the end of
+// each game; the display shows games played only, for now. Counters
+// saturate at 65535.
+struct StatsCell {
+    uint16_t games_played;
+    uint16_t games_won;
+};
+StatsCell statsGames[4][5];
+
+// Clear every statistics counter (RAM + EEPROM).
+void resetStats() {
+    for (uint8_t row = 0; row < 4; ++row)
+        for (uint8_t col = 0; col < 5; ++col) {
+            StatsCell &cell = statsGames[row][col];
+            cell.games_played = 0;
+            cell.games_won = 0;
+            const uint8_t base = EEPROM_ADDR_STATS + (row * 5 + col) * 4;
+            EEPROM.update(base, 0);
+            EEPROM.update(base + 1, 0);
+            EEPROM.update(base + 2, 0);
+            EEPROM.update(base + 3, 0);
+        }
+}
+
+// Read the statistics counters; unwritten (erased, 0xFFFF) counters count
+// as 0.
+void loadStats() {
+    for (uint8_t row = 0; row < 4; ++row)
+        for (uint8_t col = 0; col < 5; ++col) {
+            const uint8_t base = EEPROM_ADDR_STATS + (row * 5 + col) * 4;
+            uint16_t played =
+                EEPROM.read(base) | ((uint16_t)EEPROM.read(base + 1) << 8);
+            uint16_t won =
+                EEPROM.read(base + 2) | ((uint16_t)EEPROM.read(base + 3) << 8);
+            if (played == 0xFFFF)
+                played = 0;
+            if (won == 0xFFFF)
+                won = 0;
+            StatsCell cell = {played, won};
+            statsGames[row][col] = cell;
+        }
+}
+
+// Count one finished game for the current pair of levels (`p0Won`: the
+// first player won); rewrites that cell's 4 EEPROM bytes.
+void countStatsGame(bool p0Won) {
+    uint8_t col = (uint8_t)players[0].level; // Human = 0, L1..L4 = 1..4
+    uint8_t row = (uint8_t)players[1].level - 1;
+    StatsCell &cell = statsGames[row][col];
+    if (cell.games_played < 0xFFFF)
+        ++cell.games_played;
+    if (p0Won && cell.games_won < 0xFFFF)
+        ++cell.games_won;
+    const uint8_t base = EEPROM_ADDR_STATS + (row * 5 + col) * 4;
+    EEPROM.update(base, (uint8_t)cell.games_played);
+    EEPROM.update(base + 1, (uint8_t)(cell.games_played >> 8));
+    EEPROM.update(base + 2, (uint8_t)cell.games_won);
+    EEPROM.update(base + 3, (uint8_t)(cell.games_won >> 8));
+}
 
 // Read the setup selections from EEPROM, falling back to the defaults
 // (and clamping to valid ranges) for unwritten or out-of-range bytes.
@@ -155,6 +224,7 @@ uint8_t slideFrame = 0;
 void setup() {
     gb.begin();
     loadSettings();
+    loadStats();
     applySpeed();
     showTitle();
     srand(gb.frameCount);
@@ -247,6 +317,7 @@ void advanceTurn() {
         players[p1Won ? 1 : 0].games_won++;
         players[0].games_total++;
         players[1].games_total++;
+        countStatsGame(!p1Won); // persist this pair's finished-game stats
         phase = Phase::GameOver;
         playSoundVictory();
     } else if (isAi(curPlayer(gameState))) {
@@ -793,6 +864,7 @@ void runStartMenu() {
 // Show the statistics screen, remembering which menu BTN_A returns to.
 void openStats(ScreenSource source) {
     statsSource = source;
+    statsPage = 0;
     phase = Phase::Statistics;
 }
 
@@ -822,10 +894,20 @@ void handleHelp() {
     }
 }
 
-// The statistics screen has no navigation: BTN_A/BTN_C return to the game
-// when it was opened from the pause menu, or re-display the start menu.
+// Navigate the statistics pages like the help pages: LEFT/RIGHT flip
+// between games played and games won. BTN_B resets all counters; BTN_A/BTN_C
+// return to the game when the screen was opened from the pause menu, or
+// re-display the start menu.
 void handleStatistics() {
-    if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
+    if (gb.buttons.pressed(BTN_LEFT)) {
+        if (statsPage > 0)
+            --statsPage;
+    } else if (gb.buttons.pressed(BTN_RIGHT)) {
+        if (statsPage + 1 < NUM_STATS_PAGES)
+            ++statsPage;
+    } else if (gb.buttons.pressed(BTN_B)) {
+        resetStats();
+    } else if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
         if (statsSource == ScreenSource::StartMenu)
             runStartMenu();
         else
@@ -833,20 +915,28 @@ void handleStatistics() {
     }
 }
 
-// Draw the statistics screen: a placeholder win matrix — the header row
-// labels the first player's choices (H, 1-4), the row labels the second
-// player's (1-4), and every cell shows "00". No real data is recorded yet.
+// Draw one statistics page: a centered title (GAMES: TOTAL / GAMES: WON)
+// over the finished-game count per player pair — the header row labels the
+// first player's choices (H, 1-4), the row labels the second player's
+// (1-4), each cell shows the pair's count right-aligned in a 3-glyph
+// column, no leading zeros, blank when 0. The data comes from EEPROM
+// (statsGames).
 void drawStatistics() {
     gb.display.setColor(BLACK);
-    // table geometry: two glyph columns per cell plus a 1 px gap; the
-    // single-char header labels are centered over their 2-char cell
-    const uint8_t pitch = 2 * gb.display.fontWidth + 1;
+    // table geometry: three glyph columns per cell plus a 1 px gap; the
+    // single-char header labels are centered over their 3-glyph cell
+    const uint8_t pitch = 3 * gb.display.fontWidth + 1;
     const uint8_t labelX = 4;
-    const uint8_t headerY = 2;
     const uint8_t rowPitch = gb.display.fontHeight + 1;
+    // centered page title above the column header
+    const uint8_t titleY = 1;
+    const uint8_t titleLen = strlen_P(statsTitles[statsPage]);
+    gb.display.cursorX = (LCDWIDTH - titleLen * gb.display.fontWidth) / 2;
+    gb.display.cursorY = titleY;
+    gb.display.print((const __FlashStringHelper *)statsTitles[statsPage]);
+    const uint8_t headerY = titleY + rowPitch;
     for (uint8_t i = 0; i < 5; ++i) {
-        gb.display.cursorX =
-            labelX + (i + 1) * pitch + gb.display.fontWidth / 2;
+        gb.display.cursorX = labelX + (i + 1) * pitch + gb.display.fontWidth;
         gb.display.cursorY = headerY;
         gb.display.print((char)pgm_read_byte(&statsHeader[i]));
     }
@@ -855,10 +945,29 @@ void drawStatistics() {
         gb.display.cursorY = headerY + (row + 1) * rowPitch;
         gb.display.print((char)('1' + row));
         for (uint8_t i = 0; i < 5; ++i) {
-            gb.display.cursorX = labelX + (i + 1) * pitch;
-            gb.display.print(F("00"));
+            uint16_t games = (statsPage == 0) ? statsGames[row][i].games_played
+                                              : statsGames[row][i].games_won;
+            if (games == 0)
+                continue; // empty cells stay blank
+            if (games > 999)
+                games = 999; // 3 digits max
+            // right-aligned within the 3-glyph cell, no leading zeros
+            uint8_t digits = (games > 99) ? 3 : (games > 9) ? 2 : 1;
+            gb.display.cursorX =
+                labelX + (i + 1) * pitch + (3 - digits) * gb.display.fontWidth;
+            gb.display.print(games);
         }
     }
+    if (statsPage > 0)
+        gb.display.drawChar(2, titleY, '\x11', 1); // left arrow
+    if (statsPage + 1 < NUM_STATS_PAGES)
+        gb.display.drawChar(LCDWIDTH - 6, titleY, '\x10', 1); // right arrow
+    // footer on both pages
+    const uint8_t footerLen = strlen_P(statsFooter);
+    gb.display.cursorX = LCDWIDTH - footerLen * gb.display.fontWidth;
+    //(LCDWIDTH - footerLen * gb.display.fontWidth) / 2;
+    gb.display.cursorY = 41;
+    gb.display.print((const __FlashStringHelper *)statsFooter);
 }
 
 // Draw one help page: a centered title, the body text (wrapped), and

@@ -148,6 +148,14 @@ const HelpPage helpPages[] = {
 // (H = human, 1-4 = AI levels); the rows are the second player's.
 const char statsHeader[] PROGMEM = "H1234";
 
+// Statistics page titles, centered above the table: page 0 shows the
+// games played, page 1 the games won by the first player (P0).
+const char statsTitles[][13] PROGMEM = {"GAMES: TOTAL", "GAMES: WON  "};
+#define NUM_STATS_PAGES (sizeof(statsTitles) / sizeof(statsTitles[0]))
+
+// Statistics footer, shown on both pages: BTN_B resets the counters.
+const char statsFooter[] PROGMEM = "\26 reset";
+
 const char p0Choices[] PROGMEM = "H1234";
 const char p1Choices[] PROGMEM = "1234";
 const char speedChoices[] PROGMEM = "1234";

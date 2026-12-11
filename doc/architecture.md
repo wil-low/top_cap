@@ -102,7 +102,15 @@ rotation, derived by the accessor.
   slide animation is frozen while the help/statistics screens are shown
   and only committed when the game phase is active again. The setup selections
   are saved to EEPROM (one byte per row, addresses 0–3) when leaving the
-  setup screen and loaded at boot.
+  setup screen and loaded at boot. The statistics screen shows the
+  finished-game count per player pair (rows = P1's level 1–4, columns = P0's
+  choice H/1–4); each cell holds 4 bytes from EEPROM address 4 on — games
+  played + games won, 2 bytes each (little-endian), saturating at 65535.
+  `countStatsGame(p0Won)` in `advanceTurn()` bumps the pair's RAM counters
+  and rewrites that cell's 4 bytes at the end of each game. The screen has
+  two pages — GAMES: TOTAL and GAMES: WON (the first player's wins) —
+  flipped with LEFT/RIGHT like the help pages; BTN_A/BTN_C leave as on the
+  help screens.
 - At game over, the winner's P0/P1 text blinks on a 1 s cadence (baseline;
   the cadence is scaled by the SPEED setup row); BTN_A
   starts a new game with the current setup. In AI-vs-AI games
