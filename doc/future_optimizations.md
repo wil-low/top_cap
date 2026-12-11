@@ -121,8 +121,9 @@ on the same counters only if A feels too flat.
 
 ## Beyond minimax — strategy alternatives that fit the AVR budget
 
-All four levels currently share the minimax engine (`aiSearch`/`aiMinimax`).
-Other fundamentally different strategies were surveyed against the Uno's
+L2–L4 share the minimax engine (`aiSearch`/`aiMinimax`); L1 was switched to
+the rollout engine (implemented — see doc/strategy.md). The other
+fundamentally different strategies below were surveyed against the Uno's
 budget (measured with `-fstack-usage`, avr-gcc 7.3, -Os):
 
 | Function | Stack frame |
@@ -136,23 +137,24 @@ interrupts and the `handleAiTurn` context — this is the real ceiling, and
 the reason the codebase already keeps snapshots in the `aiMoveLists`
 globals instead of the stack.
 
-### Rollout search (best candidate)
-
-Play each root move out to a game end (random or greedy rollout) and pick
-by outcome — no evaluation function, unbounded "depth" for free. A rollout
-is an **iterative** loop over `applyMove` reusing the `validMoves` /
-`aiMoveLists` globals: one 73-byte clone, stack ≈ current `aiSearch` plus
-~100 B — *less* than the depth-3 minimax path. Inverts minimax's cost
-model: stack per ply becomes zero per ply. A hybrid (minimax depth 2,
-rollout the leaves) is nearly as cheap.
-
-### Repetition detection (cheapest real win)
+### Repetition detection — decided against
 
 The documented L4-vs-L4 mirror stalemates (>100 000 moves) mean the search
 cannot tell a draw from a loss. Keep a `static uint8_t gameHashes[48]` of
 position checksums seen this game (updated once per ply, ~50 B RAM), score
 a repeat as a draw — or as a loss for the side that benefits from the
 shuffle, turning endless shuffles into wins or honest draws.
+
+**Update: urgency dropped — will not implement.** Measured with
+`tests/ai_ties.cpp` (deterministic mirror L4, noise/blunder zeroed): the
+shuffle is a 2-position cycle under near-unique best moves (first repeat at
+turn 9, cycle length 2), not large best-move tie sets — the eval is coarse
+(~5 distinct scores among ~10 legal moves) but ties at the best score are
+rare (unique ~51%, 2-way ~49%, never ≥3). And the live L4 knobs already
+break the cycles: with ±4 noise + 5% blunder, `tests/ai_matrix.cpp` reports
+0 stalemates in 100 mirror games (both seats, 3000-move limit). Termination
+no longer depends on a mechanism we lack; revisit only if a deterministic
+(noise-free) config is ever introduced.
 
 ### Opening book in flash
 
@@ -174,8 +176,8 @@ UCT needs visit/win counters per node; even a root-only flat table
 headroom, and full-node stats are hopeless. Rollouts already deliver most
 of MCTS's strength without the bookkeeping.
 
-Suggested order if picked up: repetition detection first (cheap, fixes a
-real defect), then a rollout-based deep level behind the `aiConfigs` table
-(check against `tests/ai_matrix.cpp` mirror draws), host-trained weights as
-free strength. If rollouts replace deep minimax entirely,
-`aiMoveLists[AI_MAX_DEPTH]` (256 B) shrinks or disappears.
+Status: repetition detection was measured and decided against (above);
+rollout search is implemented as L1 (doc/strategy.md). Remaining candidates
+if picked up: host-trained eval weights as free strength, opening book only
+if openers become a concern. L2–L4 still need `aiMoveLists[AI_MAX_DEPTH]`
+for minimax, so that 256 B stays allocated.
