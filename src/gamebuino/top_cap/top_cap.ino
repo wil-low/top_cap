@@ -106,22 +106,21 @@ uint8_t overlayPeriodFrames; // game-over winner-text blink half-period
 // bytes each, little-endian). Index [p1Level - 1][p0Col]: rows = the
 // second player's level (1..4), columns = the first player's choice
 // (0 = H, 1..4 = L1..L4). games_won counts the first player's (P0's)
-// wins in that pair. Only the cell's 4 bytes are rewritten at the end of
-// each game; the display shows games played only, for now. Counters
-// saturate at 65535.
-struct StatsCell {
-    uint16_t games_played;
-    uint16_t games_won;
-};
-StatsCell statsGames[4][5];
+// wins in that pair. Counters saturate at 65535.
+//
+// RAM keeps only half the data: statsGames[4][5] holds the single
+// counter currently displayed (games played on page 0, games won on
+// page 1); flipping pages reloads it from EEPROM via loadStatsPage().
+// countStatsGame() updates EEPROM directly, so the page cache may be
+// stale after a finished game until the next (re)load.
+uint16_t statsGames[4][5];
 
-// Clear every statistics counter (RAM + EEPROM).
+// Clear every statistics counter: zeroes all 4 bytes of each EEPROM cell
+// (total AND won) plus the RAM page currently displayed.
 void resetStats() {
     for (uint8_t row = 0; row < 4; ++row)
         for (uint8_t col = 0; col < 5; ++col) {
-            StatsCell &cell = statsGames[row][col];
-            cell.games_played = 0;
-            cell.games_won = 0;
+            statsGames[row][col] = 0;
             const uint8_t base = EEPROM_ADDR_STATS + (row * 5 + col) * 4;
             EEPROM.update(base, 0);
             EEPROM.update(base + 1, 0);
@@ -130,40 +129,46 @@ void resetStats() {
         }
 }
 
-// Read the statistics counters; unwritten (erased, 0xFFFF) counters count
-// as 0.
-void loadStats() {
+// Read the counter currently displayed on the stats page (statsPage 0:
+// games played, 1: games won) into statsGames; unwritten (erased, 0xFFFF)
+// counters count as 0. Called at boot and whenever the page flips.
+void loadStatsPage() {
+    const uint8_t offset = (statsPage == 0) ? 0 : 2;
     for (uint8_t row = 0; row < 4; ++row)
         for (uint8_t col = 0; col < 5; ++col) {
-            const uint8_t base = EEPROM_ADDR_STATS + (row * 5 + col) * 4;
-            uint16_t played =
+            const uint8_t base =
+                EEPROM_ADDR_STATS + (row * 5 + col) * 4 + offset;
+            uint16_t games =
                 EEPROM.read(base) | ((uint16_t)EEPROM.read(base + 1) << 8);
-            uint16_t won =
-                EEPROM.read(base + 2) | ((uint16_t)EEPROM.read(base + 3) << 8);
-            if (played == 0xFFFF)
-                played = 0;
-            if (won == 0xFFFF)
-                won = 0;
-            StatsCell cell = {played, won};
-            statsGames[row][col] = cell;
+            if (games == 0xFFFF)
+                games = 0;
+            statsGames[row][col] = games;
         }
 }
 
 // Count one finished game for the current pair of levels (`p0Won`: the
-// first player won); rewrites that cell's 4 EEPROM bytes.
+// first player won); rewrites both of that cell's EEPROM counters
+// directly (the RAM page may be stale until the next loadStatsPage).
 void countStatsGame(bool p0Won) {
     uint8_t col = (uint8_t)players[0].level; // Human = 0, L1..L4 = 1..4
     uint8_t row = (uint8_t)players[1].level - 1;
-    StatsCell &cell = statsGames[row][col];
-    if (cell.games_played < 0xFFFF)
-        ++cell.games_played;
-    if (p0Won && cell.games_won < 0xFFFF)
-        ++cell.games_won;
     const uint8_t base = EEPROM_ADDR_STATS + (row * 5 + col) * 4;
-    EEPROM.update(base, (uint8_t)cell.games_played);
-    EEPROM.update(base + 1, (uint8_t)(cell.games_played >> 8));
-    EEPROM.update(base + 2, (uint8_t)cell.games_won);
-    EEPROM.update(base + 3, (uint8_t)(cell.games_won >> 8));
+    uint16_t played =
+        EEPROM.read(base) | ((uint16_t)EEPROM.read(base + 1) << 8);
+    uint16_t won =
+        EEPROM.read(base + 2) | ((uint16_t)EEPROM.read(base + 3) << 8);
+    if (played == 0xFFFF)
+        played = 0;
+    if (won == 0xFFFF)
+        won = 0;
+    if (played < 0xFFFF)
+        ++played;
+    if (p0Won && won < 0xFFFF)
+        ++won;
+    EEPROM.update(base, (uint8_t)played);
+    EEPROM.update(base + 1, (uint8_t)(played >> 8));
+    EEPROM.update(base + 2, (uint8_t)won);
+    EEPROM.update(base + 3, (uint8_t)(won >> 8));
 }
 
 // Read the setup selections from EEPROM, falling back to the defaults
@@ -224,7 +229,7 @@ uint8_t slideFrame = 0;
 void setup() {
     gb.begin();
     loadSettings();
-    loadStats();
+    loadStatsPage();
     applySpeed();
     showTitle();
     srand(gb.frameCount);
@@ -906,11 +911,15 @@ void handleHelp() {
 // re-display the start menu.
 void handleStatistics() {
     if (gb.buttons.pressed(BTN_LEFT)) {
-        if (statsPage > 0)
+        if (statsPage > 0) {
             --statsPage;
+            loadStatsPage(); // the new page's counter lives in EEPROM
+        }
     } else if (gb.buttons.pressed(BTN_RIGHT)) {
-        if (statsPage + 1 < NUM_STATS_PAGES)
+        if (statsPage + 1 < NUM_STATS_PAGES) {
             ++statsPage;
+            loadStatsPage(); // the new page's counter lives in EEPROM
+        }
     } else if (gb.buttons.pressed(BTN_B)) {
         resetStats();
     } else if (gb.buttons.pressed(BTN_A) || gb.buttons.pressed(BTN_C)) {
@@ -925,8 +934,8 @@ void handleStatistics() {
 // over the finished-game count per player pair — the header row labels the
 // first player's choices (H, 1-4), the row labels the second player's
 // (1-4), each cell shows the pair's count right-aligned in a 3-glyph
-// column, no leading zeros, blank when 0. The data comes from EEPROM
-// (statsGames).
+// column, no leading zeros, blank when 0. statsGames holds the current
+// page's counter, reloaded from EEPROM on every page flip.
 void drawStatistics() {
     gb.display.setColor(BLACK);
     // table geometry: three glyph columns per cell plus a 1 px gap; the
@@ -951,8 +960,7 @@ void drawStatistics() {
         gb.display.cursorY = headerY + (row + 1) * rowPitch;
         gb.display.print((char)('1' + row));
         for (uint8_t i = 0; i < 5; ++i) {
-            uint16_t games = (statsPage == 0) ? statsGames[row][i].games_played
-                                              : statsGames[row][i].games_won;
+            uint16_t games = statsGames[row][i];
             if (games == 0)
                 continue; // empty cells stay blank
             if (games > 999)
