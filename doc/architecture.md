@@ -149,10 +149,14 @@ slide ends; input is ignored during the slide.
 through the `aiConfigs` table; see [strategy.md](strategy.md) for the
 parameters and algorithms:
 
-- Every level runs the same engine: `aiSearch` (root search with a
-  blunder check) → `aiMinimax` with alpha-beta pruning and move sorting.
-  A level's `AIConfig` sets depth, beam width, leaf-eval noise and blunder
-  chance (L1: depth 2, sloppy … L4: depth 4, occasional slips).
+- The root search is incremental: `aiSearchBegin`/`aiSearchStep` score one
+  root subtree per call so the UI keeps drawing and polling input during a
+  deep search (`aiSearch` is the one-shot wrapper; see
+  [strategy.md](strategy.md)). Each root move is scored by the level's
+  engine — minimax with alpha-beta pruning and move sorting (L2–L4) or a
+  greedy race rollout (L1). A level's `AIConfig` sets depth, beam width,
+  leaf-eval noise and blunder chance (L1: full-game rollouts, sloppy …
+  L4: depth 4, occasional slips).
 - Because `applyMove` overwrites the global `validMoves`, each search level
   keeps its own sorted snapshot in `aiMoveLists[4]` (level 0 is the root;
   deeper minimax levels use levels 1..3).
@@ -171,8 +175,12 @@ was observed as L4-vs-L4 stack corruption before the flash tables and the
 leaf-scoring change freed the headroom) — keep new read-only tables in
 PROGMEM and UI strings in `F(...)`.
 
-`handleAiTurn()` waits out `aiDelay`, selects via `aiSelectMove`, then
-animates the move as human input: a script of button presses (cursor walk
+`handleAiTurn()` waits out `aiDelay`, then drives the incremental root
+search (`aiSearchBegin`/`aiSearchStep`, one root subtree per frame, tracked
+by the `aiThinking` flag) instead of the one-shot `aiSelectMove`, so the
+board keeps redrawing and buttons keep polling while a deep — or unpruned
+debut — search runs; when the search completes it animates the move as
+human input: a script of button presses (cursor walk
 to the piece, `B` to pick the direction, `A` to confirm) is replayed every
 `aiKeyInterval` frames through `pressButton()`, the same handler the human
 input uses. All four timing knobs — AI pause, key interval, slide duration

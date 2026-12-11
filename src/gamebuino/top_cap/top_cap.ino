@@ -209,9 +209,19 @@ uint8_t aiDelayFor(Piece player) {
     return (uint8_t)((AI_DELAY_FRAMES[lvl] * m) / 8);
 }
 
+// Tuning config of the AI level that owns `player`'s slot (the caller has
+// checked isAi(player); the table lives in flash on AVR).
+AIConfig aiConfigFor(Piece player) {
+    const AI_Level level = players[player == Piece::P0 ? 0 : 1].level;
+    return aiConfigAt(static_cast<int>(level) - 1);
+}
+
 // AI move animation: walk the cursor to the piece, then press B until the
 // direction is selected, then confirm with A.
 bool aiAnimActive = false;
+// An L4 root search is spread over frames (aiSearchBegin/aiSearchStep) so
+// the board keeps drawing and input keeps polling between root moves.
+bool aiThinking = false;
 uint8_t aiAnimKeys[2 * (BOARD_SIZE - 1)]; // cursor walk: right/left + down/up
 uint8_t aiAnimCount = 0;
 uint8_t aiAnimIdx = 0;
@@ -302,6 +312,7 @@ void initGame(uint8_t posIndex) {
 
     // levels come from the setup screen (handleSetup)
     aiDelay = 0;
+    aiThinking = false;
     phase = isAi(curPlayer(gameState)) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
         aiDelay = aiDelayFor(curPlayer(gameState));
@@ -654,8 +665,21 @@ void handleAiTurn() {
         advanceTurn();
         return;
     }
-    Move m = aiSelectMove(gameState);
-    startAiMoveAnim(m);
+    // Score the root moves incrementally: one root subtree per frame, so
+    // the board redraws and buttons stay polled while a deep (or unpruned
+    // debut) search runs instead of freezing for the whole turn.
+    Move m;
+    if (!aiThinking) {
+        if (aiSearchBegin(gameState, aiConfigFor(curPlayer(gameState)), &m)) {
+            startAiMoveAnim(m);
+            return;
+        }
+        aiThinking = true;
+    }
+    if (aiSearchStep(gameState, &m)) {
+        aiThinking = false;
+        startAiMoveAnim(m);
+    }
 }
 
 void handleGameOver() {
@@ -680,6 +704,7 @@ void enterSetup() {
     phase = Phase::Setup;
     slideActive = false;
     aiAnimActive = false;
+    aiThinking = false;
 }
 
 // Start a new game with the current setup selections (setup screen

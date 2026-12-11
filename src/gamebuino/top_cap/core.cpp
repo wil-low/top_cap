@@ -47,13 +47,13 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 // Root move scores for aiSearch's debut top-pick selection.
 static int16_t aiRootScores[4 * 8];
 
-// Rollout engine (L1): defined below aiLeafScore, dispatched from aiSearch.
-// noinline keeps the rollout's 73-byte clones out of aiSearch's frame —
-// GCC otherwise inlines them into the shared root function and inflates the
-// minimax path's stack by ~73 bytes (stack-budget regression).
+// Rollout engine (L1): defined below aiLeafScore, dispatched per root move
+// by aiRootMoveScore in the incremental root search. noinline keeps the
+// rollout's 73-byte clones out of the caller's frame — GCC otherwise
+// inlines them into the shared root function and inflates the minimax
+// path's stack by ~73 bytes (stack-budget regression).
 static int16_t aiRollout(GameState &board, Piece rootColor,
                          const AIConfig &cfg);
-static Move aiRolloutSearch(const GameState &gs, const AIConfig &cfg);
 
 // Chebyshev distances of a node's moves to its target bottle, used to sort
 // aiMoveLists[slot] without recomputing distances during insertion sort.
@@ -228,84 +228,6 @@ Move aiRandom(const GameState &gs) {
     return validMoves[rand() % validMoveCount];
 }
 
-// Root search for one AI turn. With blunderPct probability, play a uniformly
-// random legal move; Rollout levels then play every root move out (see
-// aiRolloutSearch), Minimax levels score them with alpha-beta. Noise is
-// applied at the leaves (Minimax) or to ply-capped rollouts (Rollout), never
-// to win scores.
-// On a player's first move of the game (debut), cfg.debutPick best-scoring
-// moves are tied for the choice and one is picked uniformly at random, so
-// strong levels don't open every game the same way; root alpha-beta
-// pruning is skipped there because all scores must be exact.
-Move aiSearch(const GameState &gs, const AIConfig &cfg) {
-    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
-    if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct)
-        return validMoves[rand() % validMoveCount];
-    if (cfg.engine == AIStrategy::Rollout)
-        return aiRolloutSearch(gs, cfg);
-    const Piece rootColor = curPlayer(gs);
-    Move *moves = aiMoveLists[0];
-    const uint8_t count = validMoveCount;
-    for (uint8_t i = 0; i < count; ++i)
-        moves[i] = validMoves[i];
-    // debut = the side to move's first move of the game, at the natural
-    // point of strict alternation: P0's first move (neither side has
-    // moved yet) or P1's first move (exactly P0 has moved). Equivalent
-    // to the old moveCount == 0/1 check, including artificial states.
-    const bool debut = cfg.debutPick > 1 &&
-                       (rootColor == Piece::P0 ? !(gs.p0Moved || gs.p1Moved)
-                                               : (gs.p0Moved && !gs.p1Moved));
-    if (count == 0)
-        // defensive: no legal moves to search; callers must not reach here
-        return Move{0, 0, 0, 0};
-    int16_t *scores = aiRootScores;
-    Move bestMove = moves[0];
-    int16_t bestScore = -AI_INF;
-    int16_t alpha = -AI_INF;
-    const int16_t beta = AI_INF;
-    for (uint8_t i = 0; i < count; ++i) {
-        GameState cloned;
-        applyMove(gs, moves[i], cloned);
-        int16_t score;
-        if (cloned.winner != Piece::None)
-            // immediate win: capture beats stalemate, both beat later wins
-            score = winScore(cloned.winner == Piece::Bottle0 ||
-                                 cloned.winner == Piece::Bottle1,
-                             1, true);
-        else
-            score =
-                aiMinimax(cloned, cfg.depth - 1, false, debut ? -AI_INF : alpha,
-                          beta, rootColor, cfg.depth, cfg);
-        if (debut)
-            scores[i] = score;
-        if (score > bestScore) {
-            bestScore = score;
-            bestMove = moves[i];
-            if (!debut && bestScore > alpha)
-                alpha = bestScore;
-        }
-    }
-    if (debut) {
-        // partial sort: the cfg.debutPick highest scores first (ties in
-        // arbitrary order), then pick one uniformly at random
-        uint8_t pick = cfg.debutPick;
-        if (pick > count)
-            pick = count;
-        for (uint8_t a = 0; a < pick; ++a)
-            for (uint8_t b = a + 1; b < count; ++b)
-                if (scores[b] > scores[a]) {
-                    int16_t ts = scores[a];
-                    scores[a] = scores[b];
-                    scores[b] = ts;
-                    Move tm = moves[a];
-                    moves[a] = moves[b];
-                    moves[b] = tm;
-                }
-        return moves[rand() % pick];
-    }
-    return bestMove;
-}
-
 // Per-piece evaluation value in 1/16-point units, indexed by the Chebyshev
 // distance d to the target bottle (d <= BOARD_SIZE - 1 = 5): round(10/(d+1))
 // plus the 50-point (800/16) adjacency bonus when d == 1. Lives in flash on
@@ -401,56 +323,67 @@ static __attribute__((noinline)) int16_t aiRollout(GameState &board,
     return aiLeafScore(board, rootColor, cfg);
 }
 
-// Root search for Rollout levels: snapshot the root moves (applyMove
-// clobbers the validMoves global), play every one out with aiRollout and
-// keep the best. Blunders happen in aiSearch before dispatch; the debut
-// top-pick works exactly like on the minimax path (scores are already
-// computed per root move, so collecting them for the partial sort is free).
-static __attribute__((noinline)) Move aiRolloutSearch(const GameState &gs,
-                                                      const AIConfig &cfg) {
+// ---- Incremental root search ---------------------------------------------
+// The root loop scores one root move at a time; aiSearchBegin/aiSearchStep
+// expose that loop to the UI so the board can keep drawing and input can be
+// polled between root moves instead of freezing for the whole turn (an L4
+// debut — the unpruned root — takes seconds on the ATmega). One step = one
+// root subtree (a full minimax subtree or a full rollout): the natural yield
+// point, since subdividing inside aiMinimax would need an explicit-stack
+// rewrite. All search state is scalar — the root move snapshot lives in
+// aiMoveLists[0], the debut scores in aiRootScores — and there is only ever
+// one AI turn in flight, so nothing but the fields below persists between
+// steps. `gs` stays unchanged across the whole search and is passed to each
+// step; it may be any reference to the same board.
+static struct {
+    bool active;
+    bool rollout; // true: Rollout engine (aiRollout), false: minimax
+    AIConfig cfg;
+    Piece rootColor;
+    bool debut;    // debutPick > 1 and this is the side to move's first move
+    uint8_t index; // root moves scored so far
+    uint8_t count; // total root moves
+    Move bestMove;
+    int16_t bestScore;
+    int16_t alpha; // root alpha (only meaningful when !debut)
+} aiRoot;
+
+// Score one root move: apply it, then evaluate the resulting position.
+// An immediate win ranks with winScore (capture beats stalemate, both beat
+// any later win); Rollout levels play the position out with aiRollout,
+// Minimax levels search it with alpha-beta. On a debut every root score
+// must be exact, so the root is searched without pruning there.
+// noinline keeps its 73-byte clone out of aiSearchStep's frame.
+static __attribute__((noinline)) int16_t aiRootMoveScore(const GameState &gs,
+                                                         const Move &m) {
     // aiProbeStack(); // debug: see aiMinFreeStack note at the top
-    const uint8_t count = validMoveCount;
-    if (count == 0)
-        // defensive: no legal moves to search; callers must not reach here
-        return Move{0, 0, 0, 0};
-    const Piece rootColor = curPlayer(gs);
-    Move *moves = aiMoveLists[0];
-    for (uint8_t i = 0; i < count; ++i)
-        moves[i] = validMoves[i];
-    // debut = the side to move's first move of the game (same condition as
-    // the minimax path)
-    const bool debut = cfg.debutPick > 1 &&
-                       (rootColor == Piece::P0 ? !(gs.p0Moved || gs.p1Moved)
-                                               : (gs.p0Moved && !gs.p1Moved));
-    int16_t *scores = aiRootScores;
-    Move bestMove = moves[0];
-    int16_t bestScore = -AI_INF;
-    for (uint8_t i = 0; i < count; ++i) {
-        GameState cloned;
-        applyMove(gs, moves[i], cloned);
-        int16_t score;
-        if (cloned.winner != Piece::None)
-            // immediate win: capture beats stalemate
-            score = winScore(cloned.winner == Piece::Bottle0 ||
-                                 cloned.winner == Piece::Bottle1,
-                             1, true);
-        else
-            score = aiRollout(cloned, rootColor, cfg);
-        if (debut)
-            scores[i] = score;
-        if (score > bestScore) {
-            bestScore = score;
-            bestMove = moves[i];
-        }
-    }
-    if (debut) {
-        // partial sort: the cfg.debutPick highest scores first (ties in
-        // arbitrary order), then pick one uniformly at random
-        uint8_t pick = cfg.debutPick;
-        if (pick > count)
-            pick = count;
+    GameState cloned;
+    applyMove(gs, m, cloned);
+    if (cloned.winner != Piece::None)
+        // immediate win: capture beats stalemate, both beat later wins
+        return winScore(cloned.winner == Piece::Bottle0 ||
+                            cloned.winner == Piece::Bottle1,
+                        1, true);
+    if (aiRoot.rollout)
+        return aiRollout(cloned, aiRoot.rootColor, aiRoot.cfg);
+    return aiMinimax(cloned, aiRoot.cfg.depth - 1, false,
+                     aiRoot.debut ? -AI_INF : aiRoot.alpha, AI_INF,
+                     aiRoot.rootColor, aiRoot.cfg.depth, aiRoot.cfg);
+}
+
+// Finish the search: on a debut tie the cfg.debutPick best scores and pick
+// one uniformly at random (partial sort, ties in arbitrary order), else
+// take the best-scoring root move. Clears the search state.
+static bool aiRootFinish(Move *outMove) {
+    Move best = aiRoot.bestMove;
+    if (aiRoot.debut) {
+        Move *moves = aiMoveLists[0];
+        int16_t *scores = aiRootScores;
+        uint8_t pick = aiRoot.cfg.debutPick;
+        if (pick > aiRoot.count)
+            pick = aiRoot.count;
         for (uint8_t a = 0; a < pick; ++a)
-            for (uint8_t b = a + 1; b < count; ++b)
+            for (uint8_t b = a + 1; b < aiRoot.count; ++b)
                 if (scores[b] > scores[a]) {
                     int16_t ts = scores[a];
                     scores[a] = scores[b];
@@ -459,9 +392,85 @@ static __attribute__((noinline)) Move aiRolloutSearch(const GameState &gs,
                     moves[a] = moves[b];
                     moves[b] = tm;
                 }
-        return moves[rand() % pick];
+        best = moves[rand() % pick];
     }
-    return bestMove;
+    aiRoot.active = false;
+    *outMove = best;
+    return true;
+}
+
+// Start a root search for `gs` with `cfg` (blunder check first). Returns
+// true when the search is already complete — blunder, or no legal moves —
+// with the chosen move in *outMove; otherwise the search state is set up
+// and the caller must call aiSearchStep() with the same `gs` until it
+// returns true.
+bool aiSearchBegin(const GameState &gs, const AIConfig &cfg, Move *outMove) {
+    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct) {
+        // blunder: a uniformly random legal move, search skipped
+        *outMove = validMoves[rand() % validMoveCount];
+        return true;
+    }
+    const uint8_t count = validMoveCount;
+    if (count == 0)
+        // defensive: no legal moves to search; callers must not reach here
+        *outMove = Move{0, 0, 0, 0};
+    else {
+        aiRoot.rollout = cfg.engine == AIStrategy::Rollout;
+        aiRoot.cfg = cfg;
+        aiRoot.rootColor = curPlayer(gs);
+        // debut = the side to move's first move of the game, at the natural
+        // point of strict alternation: P0's first move (neither side has
+        // moved yet) or P1's first move (exactly P0 has moved). Equivalent
+        // to the old moveCount == 0/1 check, including artificial states.
+        aiRoot.debut = cfg.debutPick > 1 && (aiRoot.rootColor == Piece::P0
+                                                 ? !(gs.p0Moved || gs.p1Moved)
+                                                 : (gs.p0Moved && !gs.p1Moved));
+        // Snapshot the root moves: applyMove (below, in the steps) clobbers
+        // the validMoves global.
+        Move *moves = aiMoveLists[0];
+        for (uint8_t i = 0; i < count; ++i)
+            moves[i] = validMoves[i];
+        aiRoot.index = 0;
+        aiRoot.count = count;
+        aiRoot.bestMove = moves[0];
+        aiRoot.bestScore = -AI_INF;
+        aiRoot.alpha = -AI_INF;
+        aiRoot.active = true;
+    }
+    return count == 0;
+}
+
+// Score the next root move; returns true when the search is complete with
+// the chosen move in *outMove. Call only after aiSearchBegin() returned
+// false, and not again after this returned true.
+bool aiSearchStep(const GameState &gs, Move *outMove) {
+    const uint8_t i = aiRoot.index++;
+    const int16_t score = aiRootMoveScore(gs, aiMoveLists[0][i]);
+    if (aiRoot.debut)
+        aiRootScores[i] = score;
+    if (score > aiRoot.bestScore) {
+        aiRoot.bestScore = score;
+        aiRoot.bestMove = aiMoveLists[0][i];
+        if (!aiRoot.debut && score > aiRoot.alpha)
+            aiRoot.alpha = score;
+    }
+    if (aiRoot.index < aiRoot.count)
+        return false;
+    return aiRootFinish(outMove);
+}
+
+// Root search for one AI turn in one shot: blunder check, then every root
+// move scored (rollout or alpha-beta minimax — see aiRootMoveScore), then
+// the debut top-pick. The incremental aiSearchBegin/aiSearchStep drive the
+// same loop for the UI; this wrapper runs it to completion.
+Move aiSearch(const GameState &gs, const AIConfig &cfg) {
+    Move m;
+    if (!aiSearchBegin(gs, cfg, &m)) {
+        while (!aiSearchStep(gs, &m)) {
+        }
+    }
+    return m;
 }
 
 // Minimax node with alpha-beta pruning. `rootDepth` is the total plies

@@ -14,11 +14,15 @@ move list rather than calling a getter. Because `applyMove` overwrites the
 globals, the L4 search keeps per-level snapshots in `aiMoveLists`.
 
 The AI dispatcher is `aiSelectMove(const GameState &gs)`: it looks up the
-mover's level in the `aiConfigs` table and runs the level's engine — `aiSearch`
-dispatches on `AIConfig.engine` to either the minimax engine (`aiMinimax`)
-or the rollout engine (`aiRolloutSearch`). The levels differ in their
+mover's level in the `aiConfigs` table and runs the level's engine via
+`aiSearch`, which scores the root moves one at a time through the
+incremental `aiSearchBegin`/`aiSearchStep` pair (see
+[Incremental root search](#incremental-root-search)); each root move is
+scored by the level's engine — `aiRootMoveScore` dispatches on
+`AIConfig.engine` to either the minimax engine (`aiMinimax`) or the rollout
+engine (`aiRollout`). The levels differ in their
 `AIConfig` parameters and engine (see [Two engines, four
-c_configs](#two-engines-four-configs)).
+configs](#two-engines-four-configs)).
 It is invoked from `handleAiTurn()` once the `Phase::AiTurn` state machine
 waits out `aiDelay` frames, and the chosen move is applied via
 `applyMove(gs, move, newState)`.
@@ -46,9 +50,9 @@ of up to ±`noise` per leaf evaluation); win scores are never jittered.
 
 ## Two engines, four configs
 
-L2–L4 run the minimax engine (`aiSearch` → `aiMinimax` with alpha-beta
-pruning, move sorting and `winScore` ranking); L1 runs the rollout engine
-(`aiSearch` → `aiRolloutSearch`, see [Engine: rollout
+L2–L4 run the minimax engine (`aiRootMoveScore` → `aiMinimax` with
+alpha-beta pruning, move sorting and `winScore` ranking); L1 runs the
+rollout engine (`aiRootMoveScore` → `aiRollout`, see [Engine: rollout
 (L1)](#engine-rollout-l1)). A level is just one entry of the `aiConfigs`
 table (`core.h`/`core.cpp`):
 
@@ -99,28 +103,35 @@ depth 4. The current player is read from `board.curPlayer` (no heuristic).
 ### Algorithm
 
 ```
-aiSearch(gs, cfg):
-    if rand()%100 < cfg.blunderPct:
-        return a uniformly random valid move   // blunder
-    debut = cfg.debutPick > 1 and gs.moveCount == (curPlayer == P0 ? 0 : 1)
-    bestMove = validMoves[0]
-    bestScore = -INF
-    alpha = -INF, beta = INF
+aiSearch(gs, cfg):                     // one-shot wrapper
+    if aiSearchBegin(gs, cfg, &move): return move  // blunder / no moves
+    while not aiSearchStep(gs, &move): {}  // one root move scored per step
+    return move
 
-    for move in validMoves:
-        cloned = gs
-        applyMove(gs, move, cloned)
-        score = minimax(cloned, depth=cfg.depth-1, isMax=False,
-                        debut ? -INF : alpha, beta, rootColor, cfg)
-        if debut: scores[move] = score          // exact scores, no pruning
-        if score > bestScore:
-            bestScore = score
-            bestMove = move
-            if not debut: alpha = max(alpha, score)
+aiSearchBegin(gs, cfg):
+    if rand()%100 < cfg.blunderPct:
+        return a uniformly random valid move   // blunder, done immediately
+    snapshot validMoves into aiMoveLists[0]
+    debut = cfg.debutPick > 1 and it is the side to move's first move
+    reset root state (index, bestMove, bestScore, alpha)
+
+aiSearchStep(gs):                      // scores ONE root subtree per call
+    move = aiMoveLists[0][index++]
+    score = rootMoveScore(gs, move)    // see below
+    if debut: scores[index-1] = score  // exact scores, no pruning
+    track bestMove/bestScore/alpha as in a plain root loop
+    if more root moves remain: return "incomplete"
     if debut:
         partial-sort moves by scores descending
         return one of the top cfg.debutPick moves, uniformly at random
     return bestMove
+
+rootMoveScore(gs, move):               // one root move, both engines
+    applyMove(gs, move, cloned)
+    if cloned.winner: return winScore(...)     // immediate win
+    if engine == Rollout: return rollout(cloned)
+    return minimax(cloned, depth=cfg.depth-1, isMax=False,
+                   debut ? -INF : alpha, INF, rootColor, cfg)
 
 minimax(board, depth, isMaximizing, alpha, beta, rootColor, cfg):
     if depth <= 0:
@@ -212,16 +223,11 @@ first-player advantage. The setup screen defaults to layout 0.
 ## Engine: rollout (L1)
 
 L1 does not search a tree — it **plays every root move out** and keeps the
-best outcome:
+best outcome. The root loop is the shared incremental one (see the
+algorithm above): `rootMoveScore` routes each root move to `rollout`, the
+debut top-pick and best-move selection are identical to the minimax path:
 
 ```
-aiRolloutSearch(gs, cfg):
-    for move in validMoves:            // snapshotted like minimax
-        applyMove(gs, move, cloned)
-        if cloned.winner: score = winScore(...)   // immediate win
-        else:             score = rollout(cloned)
-    return the move with the best score
-
 rollout(board, rootColor, cfg):        // iterative — costs no stack per ply
     while ply <= cfg.rolloutPly:       // 64 for L1
         mover = curPlayer(board)       // applyMove keeps validMoves current
@@ -244,12 +250,33 @@ Key properties:
 - **Noise semantics** — wins rank with `winScore` (never jittered); only
   ply-capped, undecided rollouts get the jittered leaf evaluation, so
   `cfg.noise` blurs exactly what the policy could not decide.
-- **Shared knobs** — `blunderPct` runs in `aiSearch` before dispatch, and
-  the debut top-pick works exactly like on the minimax path (the rollout
-  scores are already computed per root move, so the partial sort is free),
-  so L1 keeps the same root-level variety machinery as the minimax levels
-  (L1 currently borrows L2's noise/blunder values for a fair engine
+- **Shared knobs** — `blunderPct` runs in `aiSearchBegin` before the root
+  loop, and the debut top-pick works exactly like on the minimax path (the
+  rollout scores are already computed per root move, so the partial sort is
+  free), so L1 keeps the same root-level variety machinery as the minimax
+  levels (L1 currently borrows L2's noise/blunder values for a fair engine
   comparison).
+
+## Incremental root search
+
+The root loop scores one root move at a time, and that loop is exposed to
+the UI as `aiSearchBegin(gs, cfg, &move)` / `aiSearchStep(gs, &move)`;
+`aiSearch` is the one-shot wrapper that drives it to completion. `begin`
+prepares the search (blunder check, root snapshot in `aiMoveLists[0]`,
+debut flag) and returns true only when the choice is already known
+(blunder or no legal moves); each `step` scores one more root subtree and
+returns true with the final move. All state between steps is scalar — the
+root snapshot lives in `aiMoveLists[0]`, the debut scores in
+`aiRootScores`, the rest in a small `aiRoot` struct — and `gs` must not
+change across the search, so the sketch drives one `step` per frame from
+`handleAiTurn()`: the board keeps drawing and buttons keep polling while a
+deep search runs. One step is one root subtree (a whole minimax subtree or
+a whole rollout) — the natural yield point; subdividing inside
+`aiMinimax` would need an explicit-stack rewrite. An L4 debut (the
+unpruned root) took 2–3 s as a single blocking call on the AVR; with
+stepping, input and rendering stay responsive between subtrees.
+`tests/ai_step.cpp` verifies the stepped search picks exactly what
+`aiSearch` picks.
 
 ## Comparison Table
 
@@ -264,7 +291,7 @@ Key properties:
 
 All four levels dispatch through `aiSearch` and are tuned by the `aiConfigs`
 table — L2–L4 share the minimax engine (`aiMinimax`), L1 the rollout engine
-(`aiRolloutSearch`). The setup screen
+(`aiRollout`). The setup screen
 (`Phase::Setup`) picks the levels and layout — defaults `players[0]` Human,
 `players[1]` = `AI_Level::L4`, layout 0 — and persists them in EEPROM; the
 start menu's Play begins the game, and BTN_C on the board opens the pause

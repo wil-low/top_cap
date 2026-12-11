@@ -16,3 +16,4 @@ tests/*_L2.txt
 tests/*_L4.txt
 tests/*.json
 tests/ai_ties
+tests/ai_step

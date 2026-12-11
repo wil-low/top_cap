@@ -18,6 +18,12 @@ is compiled directly by these tests — the same code the sketch runs.
   equally fast forced win (position observed in a real game).
 - `ai_legal.cpp` — regression: every `aiSelectMove` result must be a legal
   move of the current player (catches the `aiMinimax1` global-list bug).
+- `ai_step.cpp` — regression: the incremental root search
+  (`aiSearchBegin`/`aiSearchStep`, driven by the sketch during
+  `Phase::AiTurn`) must pick exactly the move the one-shot `aiSearch`
+  picks — every level, debuts on both sides and midgame positions, with
+  `rand()` re-seeded identically for both runs (also bounds the step count
+  by the legal move count).
 - `ai_params.cpp` — verifies every `AIConfig` knob (engine, depth, beam,
   noise, blunderPct, rolloutPly) changes AI play, that the zero-noise/
   zero-blunder minimax configs are deterministic, and that `aiSelectMove`

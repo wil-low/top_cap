@@ -40,7 +40,7 @@ enum class AI_Level : uint8_t {
 // AI search strategy. Minimax: alpha-beta over cfg.depth plies with a
 // static leaf evaluation. Rollout: each root move is played out with a
 // greedy race policy until a side wins or cfg.rolloutPly plies have passed
-// (L1 only for now — see aiRolloutSearch in core.cpp).
+// (L1 only for now — see aiRollout in core.cpp).
 enum class AIStrategy : uint8_t {
     Minimax,
     Rollout
@@ -193,6 +193,15 @@ int16_t aiEvaluate(const GameState &gs, Piece rootColor);
 // Root search for one AI turn: blunder check, then minimax over the legal
 // moves. Returns the chosen move without applying it.
 Move aiSearch(const GameState &gs, const AIConfig &cfg);
+// The same root search split across calls so the UI can draw and poll input
+// between root moves (an unpruned L4 debut takes seconds on the AVR).
+// aiSearchBegin prepares the search and returns true when it is already
+// complete (blunder or no legal moves) with the chosen move in *outMove;
+// otherwise the caller must call aiSearchStep() with the same unchanged `gs`
+// (one root subtree scored per step) until it returns true with the chosen
+// move in *outMove.
+bool aiSearchBegin(const GameState &gs, const AIConfig &cfg, Move *outMove);
+bool aiSearchStep(const GameState &gs, Move *outMove);
 // Minimax node: `rootDepth` is the total plies searched (for ply numbering
 // and move-list slots); `cfg` carries the beam width and leaf noise. At
 // depth 1 the children are scored directly (aiLeafScore) instead of
