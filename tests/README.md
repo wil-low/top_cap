@@ -26,6 +26,14 @@ is compiled directly by these tests — the same code the sketch runs.
   layout, measures how repetitive each AI level's first move of the game
   is (distinct openers, share of the top one). Used to validate the
   `debutPick` knob; build manually (see the file header).
+- `ai_ties.cpp` — diagnostic tool (not a regression test): plays deterministic
+  mirror L4 games (noise/blunder zeroed) and, at every turn, scores all root
+  moves exactly; reports how coarse the eval is (distinct scores among legal
+  moves), the best-move tie sets, and exact position cycles. Used to verify
+  the stalemate-shuffle mechanism (result: coarse eval, but the shuffle is a
+  2-position cycle under near-unique best moves, not big tie sets). Build
+  manually: `g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap -o ai_ties
+  ai_ties.cpp ../src/gamebuino/top_cap/core.cpp`.
 - `ai_prof.cpp` — diagnostic tool (not a regression test): plays mirror
   games at one AI level and profiles `aiSelectMove` — wall time per move
   plus minimax node/eval/applyMove counts via the `AI_PROF` counters in
