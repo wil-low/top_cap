@@ -482,10 +482,16 @@ void drawPieceSelection(Piece player) {
     drawGamesWon(2, players[0].games_won);
     drawGamesWon(71, players[1].games_won);
 
+    // active-player marker: a line under the P0/P1 text that grows
+    // 1→7 px (full width) and restarts, one stage per drawn frame; held at
+    // full width once the AI's move is chosen — through the key-replay
+    // animation and the slide (the search/selection is done)
+    const uint8_t markerWidth =
+        (slideActive || aiAnimActive) ? 7 : (uint8_t)(gb.frameCount % 7) + 1;
     if (player == Piece::P0)
-        gb.display.drawFastHLine(4, 45, 7);
+        gb.display.drawFastHLine(4, 45, markerWidth);
     else
-        gb.display.drawFastHLine(73, 12, 7);
+        gb.display.drawFastHLine(73, 12, markerWidth);
 
     // level badges in the screen corners: P0's above the bottom-left text,
     // P1's below the top-right text
