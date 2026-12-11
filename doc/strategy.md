@@ -14,9 +14,11 @@ move list rather than calling a getter. Because `applyMove` overwrites the
 globals, the L4 search keeps per-level snapshots in `aiMoveLists`.
 
 The AI dispatcher is `aiSelectMove(const GameState &gs)`: it looks up the
-mover's level in the `aiConfigs` table and runs the shared minimax engine
-(`aiSearch`). Every level searches — the levels differ only in their
-`AIConfig` parameters (see [One engine, four configs](#one-engine-four-configs)).
+mover's level in the `aiConfigs` table and runs the level's engine — `aiSearch`
+dispatches on `AIConfig.engine` to either the minimax engine (`aiMinimax`)
+or the rollout engine (`aiRolloutSearch`). The levels differ in their
+`AIConfig` parameters and engine (see [Two engines, four
+c_configs](#two-engines-four-configs)).
 It is invoked from `handleAiTurn()` once the `Phase::AiTurn` state machine
 waits out `aiDelay` frames, and the chosen move is applied via
 `applyMove(gs, move, newState)`.
@@ -42,15 +44,17 @@ of up to ±`noise` per leaf evaluation); win scores are never jittered.
   AI_INF - 4000`), and each ply of delay costs `AI_WIN_PLY_PENALTY = 100`.
   The smallest win score (15700) still dominates any evaluation.
 
-## One engine, four configs
+## Two engines, four configs
 
-All four levels run the same minimax engine (`aiSearch` → `aiMinimax` with
-alpha-beta pruning, move sorting and `winScore` ranking). A level is just
-one entry of the `aiConfigs` table (`core.h`/`core.cpp`):
+L2–L4 run the minimax engine (`aiSearch` → `aiMinimax` with alpha-beta
+pruning, move sorting and `winScore` ranking); L1 runs the rollout engine
+(`aiSearch` → `aiRolloutSearch`, see [Engine: rollout
+(L1)](#engine-rollout-l1)). A level is just one entry of the `aiConfigs`
+table (`core.h`/`core.cpp`):
 
 | Level | depth | beam | noise (±1/16 pt) | blunder ε | debut picks | character |
 |-------|-------|------|------------------|-----------|-------------|-----------|
-| L1 | 2 | all | ±20 | 50% | 1 | 2-ply lookahead, sloppy |
+| L1 | rollout ≤ 64 plies | — | ±10 | 25% | 1 | plays each move out to a win/stalemate, L2-style knobs |
 | L2 | 2 | all | ±10 | 25% | 4 | sees the opponent's best reply |
 | L3 | 3 | 6 | ±4 | 10% | 4 | 3-ply tactician, rare blunders |
 | L4 | 4 | 6 | ±4 | 5% | 4 | full strength, occasional slips |
@@ -64,7 +68,8 @@ one entry of the `aiConfigs` table (`core.h`/`core.cpp`):
   distance to the mover's target bottle; 0 = all). Mostly a speed knob for
   the deep levels.
 - **noise** — random jitter (`rand()`-driven) added to every leaf
-  evaluation, amplitude in the same 1/16-point units as the eval table.
+  evaluation, amplitude in the same 1/16-point units as the eval table (for
+  rollouts: to the score of ply-capped, undecided rollouts).
   Blurs material/positional judgment. Win scores are never jittered, so
   forced wins stay sharp at every level.
 - **blunderPct** — percent chance to play a uniformly random legal move
@@ -204,19 +209,60 @@ The current L4 config (±4 noise, 5% blunder) makes mirror games vary:
 `tests/ai_matrix.cpp` reports ~53/47 over 100 games with no systematic
 first-player advantage. The setup screen defaults to layout 0.
 
+## Engine: rollout (L1)
+
+L1 does not search a tree — it **plays every root move out** and keeps the
+best outcome:
+
+```
+aiRolloutSearch(gs, cfg):
+    for move in validMoves:            // snapshotted like minimax
+        applyMove(gs, move, cloned)
+        if cloned.winner: score = winScore(...)   // immediate win
+        else:             score = rollout(cloned)
+    return the move with the best score
+
+rollout(board, rootColor, cfg):        // iterative — costs no stack per ply
+    while ply <= cfg.rolloutPly:       // 64 for L1
+        mover = curPlayer(board)       // applyMove keeps validMoves current
+        pick the move minimizing distance of its destination to the
+        mover's target bottle; ties broken uniformly at random
+        applyMove(board, pick, next); board = next
+        if board.winner: return winScore(capture, ply, mover == rootColor)
+        ++ply
+    return aiLeafScore(board) + noise  // ply cap: undecided
+```
+
+Key properties:
+
+- **Greedy race policy** — each side minimizes the Chebyshev distance to its
+  own target bottle, ties random. Rollouts therefore see forced captures and
+  stalemate wins that the old 2-ply minimax missed.
+- **Iterative, not recursive** — one 73-byte clone per ply, reusing the
+  `validMoves`/`aiMoveLists` globals: stack cost is *below* the depth-3
+  minimax path, and the effective "depth" (64 plies) is free.
+- **Noise semantics** — wins rank with `winScore` (never jittered); only
+  ply-capped, undecided rollouts get the jittered leaf evaluation, so
+  `cfg.noise` blurs exactly what the policy could not decide.
+- **Shared knobs** — `blunderPct` and the debut handling run in `aiSearch`
+  before dispatch, so L1 keeps the same root-level sloppiness machinery as
+  the minimax levels (L1 currently borrows L2's noise/blunder values for a
+  fair engine comparison).
+
 ## Comparison Table
 
 | Level | depth | beam | noise | blunder ε | Lookahead | Speed |
 |-------|-------|------|-------|-----------|-----------|-------|
-| L1 | 2 | all | ±20 | 50% | 2-ply lookahead | Instant |
+| L1 | rollout ≤ 64 | — | ±10 | 25% | full-game rollouts | Fast |
 | L2 | 2 | all | ±10 | 25% | opponent reply | Instant |
 | L3 | 3 | 6 | ±4 | 10% | 2-move combos | Fast |
 | L4 | 4 | 6 | ±4 | 5% | full turn-pairs | Slow |
 
 ## Status & Usage
 
-All four levels share one minimax engine (`aiSearch`/`aiMinimax`), tuned by
-the `aiConfigs` table and dispatched by `aiSelectMove`. The setup screen
+All four levels dispatch through `aiSearch` and are tuned by the `aiConfigs`
+table — L2–L4 share the minimax engine (`aiMinimax`), L1 the rollout engine
+(`aiRolloutSearch`). The setup screen
 (`Phase::Setup`) picks the levels and layout — defaults `players[0]` Human,
 `players[1]` = `AI_Level::L4`, layout 0 — and persists them in EEPROM; the
 start menu's Play begins the game, and BTN_C on the board opens the pause

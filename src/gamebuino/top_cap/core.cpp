@@ -11,6 +11,27 @@
 Player players[2];
 Move validMoves[4 * 8];
 uint8_t validMoveCount;
+// Debug probe (disabled after the stack fix was verified on-device):
+// records the minimum stack headroom — free bytes between static data and
+// the stack pointer, same technique as Gamebuino::getFreeRam — into
+// aiMinFreeStack at the deepest points of the AI search. Uncomment the
+// definition here, the extern in core.h, the aiProbeStack() calls below
+// and the corner print in top_cap.ino to re-enable.
+// uint16_t aiMinFreeStack = 0xFFFF;
+//
+// #if defined(__AVR__)
+// extern int __heap_start;
+// extern int *__brkval;
+// static inline void aiProbeStack() {
+//     int v;
+//     int base = (__brkval != 0) ? (int)__brkval : (int)&__heap_start;
+//     uint16_t freeBytes = (uint16_t)((int)&v - base);
+//     if (freeBytes < aiMinFreeStack)
+//         aiMinFreeStack = freeBytes;
+// }
+// #else
+// static inline void aiProbeStack() {}
+// #endif
 
 #ifdef AI_PROF
 // Optional profiling counters, compiled in only by tests/ai_prof.cpp
@@ -25,6 +46,14 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 
 // Root move scores for aiSearch's debut top-pick selection.
 static int16_t aiRootScores[4 * 8];
+
+// Rollout engine (L1): defined below aiLeafScore, dispatched from aiSearch.
+// noinline keeps the rollout's 73-byte clones out of aiSearch's frame —
+// GCC otherwise inlines them into the shared root function and inflates the
+// minimax path's stack by ~73 bytes (stack-budget regression).
+static int16_t aiRollout(GameState &board, Piece rootColor,
+                         const AIConfig &cfg);
+static Move aiRolloutSearch(const GameState &gs, const AIConfig &cfg);
 
 // Chebyshev distances of a node's moves to its target bottle, used to sort
 // aiMoveLists[slot] without recomputing distances during insertion sort.
@@ -127,17 +156,20 @@ bool isAi(Piece player) {
     return players[player == Piece::P0 ? 0 : 1].level != AI_Level::Human;
 }
 
-// Per-level tuning (see doc/strategy.md): depth = plies searched, beam =
-// candidates per minimizing node (0 = all), noise = leaf-eval jitter
-// amplitude in 1/16-point units, blunderPct = percent chance of a uniformly
-// random legal move, debutPick = best-scoring moves to choose a player's
-// first move from (1 = always the best). Lives in flash on AVR (PROGMEM),
-// read only via aiConfigAt().
+// Per-level tuning (see doc/strategy.md): engine = search strategy, depth =
+// plies searched, beam = candidates per minimizing node (0 = all), noise =
+// leaf-eval jitter amplitude in 1/16-point units, blunderPct = percent
+// chance of a uniformly random legal move, debutPick = best-scoring moves to
+// choose a player's first move from (1 = always the best), rolloutPly = per-
+// rollout ply cap. Lives in flash on AVR (PROGMEM), read only via
+// aiConfigAt().
 const AIConfig aiConfigs[4] DATA_PROGMEM = {
-    {2, 0, 20, 50, 1}, // L1: 2-ply lookahead, big noise, frequent blunders
-    {2, 0, 10, 25, 4}, // L2: sees the opponent's best reply, occasional blunder
-    {3, 6, 4, 10, 4},  // L3: 3-ply search, narrow beam, rare blunder
-    {4, 6, 4, 5, 4},   // L4: full strength, occasional slips
+    // L1: rollout search — plays each root move out to a win/stalemate (or
+    // the ply cap); noise/blunder knobs match L2's for a fair comparison
+    {AIStrategy::Rollout, 0, 0, 10, 25, 1, 64},
+    {AIStrategy::Minimax, 2, 0, 10, 25, 4, 0}, // L2: opponent's best reply
+    {AIStrategy::Minimax, 3, 6, 4, 10, 4, 0},  // L3: 3-ply search, beam 6
+    {AIStrategy::Minimax, 4, 6, 4, 5, 4, 0},   // L4: full strength
 };
 
 // Read one aiConfigs entry (flash on AVR, plain RAM on the host).
@@ -145,11 +177,13 @@ AIConfig aiConfigAt(uint8_t index) {
     const AIConfig *p = &aiConfigs[index];
     AIConfig cfg;
 #if defined(__AVR__)
+    cfg.engine = static_cast<AIStrategy>(pgm_read_byte(&p->engine));
     cfg.depth = pgm_read_byte(&p->depth);
     cfg.beam = pgm_read_byte(&p->beam);
     cfg.noise = (int16_t)pgm_read_word(&p->noise);
     cfg.blunderPct = pgm_read_byte(&p->blunderPct);
     cfg.debutPick = pgm_read_byte(&p->debutPick);
+    cfg.rolloutPly = pgm_read_byte(&p->rolloutPly);
 #else
     cfg = *p;
 #endif
@@ -187,23 +221,28 @@ uint8_t chebyshevDist(uint8_t x0, uint8_t y0, uint8_t x1, uint8_t y1) {
 }
 
 // Uniform random selection among all valid moves. Used by the tests to play
-// for the human side; no AI level uses it anymore (L1 is minimax-based).
+// for the human side; no AI level uses it (blunders draw from validMoves
+// directly).
 Move aiRandom(const GameState &gs) {
     (void)gs;
     return validMoves[rand() % validMoveCount];
 }
 
 // Root search for one AI turn. With blunderPct probability, play a uniformly
-// random legal move; otherwise score every legal move (immediate wins get a
-// winScore) and keep the best. Noise is applied inside aiMinimax at the
-// leaves, not to win scores.
+// random legal move; Rollout levels then play every root move out (see
+// aiRolloutSearch), Minimax levels score them with alpha-beta. Noise is
+// applied at the leaves (Minimax) or to ply-capped rollouts (Rollout), never
+// to win scores.
 // On a player's first move of the game (debut), cfg.debutPick best-scoring
 // moves are tied for the choice and one is picked uniformly at random, so
 // strong levels don't open every game the same way; root alpha-beta
 // pruning is skipped there because all scores must be exact.
 Move aiSearch(const GameState &gs, const AIConfig &cfg) {
+    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
     if (cfg.blunderPct && (uint8_t)(rand() % 100) < cfg.blunderPct)
         return validMoves[rand() % validMoveCount];
+    if (cfg.engine == AIStrategy::Rollout)
+        return aiRolloutSearch(gs, cfg);
     const Piece rootColor = curPlayer(gs);
     Move *moves = aiMoveLists[0];
     const uint8_t count = validMoveCount;
@@ -314,6 +353,91 @@ static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
     return score;
 }
 
+// Rollout: play both sides out from `board` (already past the root move) to
+// a win or the cfg.rolloutPly ply cap. Policy: each side greedily plays the
+// move that minimizes the distance of its destination to its own target
+// bottle, ties broken uniformly at random. Iterative, so the "depth" costs
+// no stack — one 73-byte clone per ply. Scoring: a win ranks with winScore
+// (capture beats stalemate, sooner beats later — never jittered); a rollout
+// still undecided at the cap is scored by the leaf evaluation, so cfg.noise
+// blurs exactly the outcomes the policy could not decide.
+static __attribute__((noinline)) int16_t aiRollout(GameState &board,
+                                                   Piece rootColor,
+                                                   const AIConfig &cfg) {
+    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    uint8_t ply = 2; // the root move was ply 1
+    while (ply <= cfg.rolloutPly) {
+        const Piece mover = curPlayer(board);
+        // applyMove keeps the validMoves global current for curPlayer and
+        // sets winner on capture or stalemate, so no extra move generation.
+        uint8_t tx, ty;
+        targetBottle(mover, tx, ty);
+        // closest move to the mover's target bottle, random tie-break
+        // (reservoir sampling over equal distances)
+        uint8_t pick = 0, bestD = 0xFF, ties = 0;
+        for (uint8_t i = 0; i < validMoveCount; ++i) {
+            uint8_t d =
+                chebyshevDist(validMoves[i].dstX, validMoves[i].dstY, tx, ty);
+            if (d < bestD) {
+                bestD = d;
+                ties = 1;
+                pick = i;
+            } else if (d == bestD) {
+                ++ties;
+                if ((uint8_t)(rand() % ties) == 0)
+                    pick = i;
+            }
+        }
+        GameState next;
+        applyMove(board, validMoves[pick], next);
+        board = next;
+        if (board.winner != Piece::None)
+            return winScore(board.winner == Piece::Bottle0 ||
+                                board.winner == Piece::Bottle1,
+                            ply, mover == rootColor);
+        ++ply;
+    }
+    // ply cap reached: undecided — score the final position like a leaf
+    return aiLeafScore(board, rootColor, cfg);
+}
+
+// Root search for Rollout levels: snapshot the root moves (applyMove
+// clobbers the validMoves global), play every one out with aiRollout and
+// keep the best. Blunder/debut handling: blunders happen in aiSearch before
+// dispatch; debuts are not special-cased (L1 always picks the best, noise
+// varies the rest).
+static __attribute__((noinline)) Move aiRolloutSearch(const GameState &gs,
+                                                      const AIConfig &cfg) {
+    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
+    const uint8_t count = validMoveCount;
+    if (count == 0)
+        // defensive: no legal moves to search; callers must not reach here
+        return Move{0, 0, 0, 0};
+    const Piece rootColor = curPlayer(gs);
+    Move *moves = aiMoveLists[0];
+    for (uint8_t i = 0; i < count; ++i)
+        moves[i] = validMoves[i];
+    Move bestMove = moves[0];
+    int16_t bestScore = -AI_INF;
+    for (uint8_t i = 0; i < count; ++i) {
+        GameState cloned;
+        applyMove(gs, moves[i], cloned);
+        int16_t score;
+        if (cloned.winner != Piece::None)
+            // immediate win: capture beats stalemate
+            score = winScore(cloned.winner == Piece::Bottle0 ||
+                                 cloned.winner == Piece::Bottle1,
+                             1, true);
+        else
+            score = aiRollout(cloned, rootColor, cfg);
+        if (score > bestScore) {
+            bestScore = score;
+            bestMove = moves[i];
+        }
+    }
+    return bestMove;
+}
+
 // Minimax node with alpha-beta pruning. `rootDepth` is the total plies
 // searched for this turn (ply numbering and move-list slots are relative to
 // it); called with depth rootDepth-1 after the root move has been applied.
@@ -324,6 +448,7 @@ static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
                   int16_t alpha, int16_t beta, Piece rootColor,
                   uint8_t rootDepth, const AIConfig &cfg) {
+    // aiProbeStack(); // debug: see aiMinFreeStack note at the top
 #ifdef AI_PROF
     ++aiNodeCount;
 #endif

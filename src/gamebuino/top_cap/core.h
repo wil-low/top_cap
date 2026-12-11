@@ -37,6 +37,15 @@ enum class AI_Level : uint8_t {
     L4
 };
 
+// AI search strategy. Minimax: alpha-beta over cfg.depth plies with a
+// static leaf evaluation. Rollout: each root move is played out with a
+// greedy race policy until a side wins or cfg.rolloutPly plies have passed
+// (L1 only for now — see aiRolloutSearch in core.cpp).
+enum class AIStrategy : uint8_t {
+    Minimax,
+    Rollout
+};
+
 // All AI scores are int16_t — no floats anywhere (the ATmega328 has no FPU
 // and software float math is slow). Evaluation is in 1/16-point units
 // (|eval| <= 8 * 880 = 7040); win scores stay far above that.
@@ -62,20 +71,26 @@ inline int16_t winScore(bool capture, uint8_t ply, bool rootWins) {
 // and the start-layout tables live in flash (PROGMEM).
 const uint8_t AI_MAX_DEPTH = 4;
 
-// Per-level AI tuning (see doc/strategy.md). `depth` is the number of plies
-// searched (the root move counts as one); `beam` is the number of candidate
-// moves considered at minimizing nodes (0 = all); `noise` is the amplitude
-// of random jitter added to leaf evaluations in 1/16-point units (0 = none);
-// `blunderPct` is the percent chance of playing a uniformly random legal
-// move instead of the searched choice; `debutPick` is the number of
-// best-scoring moves a player's first move is chosen from (1 = always the
-// best), used to keep strong-level openers varied.
+// Per-level AI tuning (see doc/strategy.md). `engine` selects the search
+// strategy; `depth` is the number of plies searched (the root move counts
+// as one, Minimax only); `beam` is the number of candidate moves considered
+// at minimizing nodes (0 = all); `noise` is the amplitude of random jitter
+// added to leaf evaluations in 1/16-point units (0 = none) — for rollouts
+// it jitters the score of ply-capped (undecided) rollouts; `blunderPct` is
+// the percent chance of playing a uniformly random legal move instead of
+// the searched choice; `debutPick` is the number of best-scoring moves a
+// player's first move is chosen from (1 = always the best), used to keep
+// strong-level openers varied; `rolloutPly` is the per-rollout ply cap
+// (Rollout only): a rollout still undecided at the cap is scored by the
+// leaf evaluation instead of a win.
 struct AIConfig {
+    AIStrategy engine;
     uint8_t depth;
     uint8_t beam;
     int16_t noise;
     uint8_t blunderPct;
     uint8_t debutPick;
+    uint8_t rolloutPly;
 };
 extern const AIConfig aiConfigs[4]; // indexed by AI_Level - 1 (L1..L4)
 // Read one aiConfigs entry; the table lives in flash (PROGMEM) on AVR, so
@@ -136,6 +151,12 @@ inline void setCurPlayer(GameState &gs, Piece p) {
 extern Player players[2];
 extern Move validMoves[4 * 8];
 extern uint8_t validMoveCount;
+
+// Debug metric (AVR only, currently disabled): the minimum stack headroom
+// — free bytes between static data and the stack pointer — observed at the
+// deepest points of an AI search. Definition and probe calls are commented
+// out in core.cpp; see the note there to re-enable.
+// extern uint16_t aiMinFreeStack;
 
 // Per-search-level move-list snapshots for the L4 search: level 0 is the
 // root, minimax depths 3/2/1 use levels 1/2/3 (a node's list would otherwise

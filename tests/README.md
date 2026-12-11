@@ -18,9 +18,10 @@ is compiled directly by these tests — the same code the sketch runs.
   equally fast forced win (position observed in a real game).
 - `ai_legal.cpp` — regression: every `aiSelectMove` result must be a legal
   move of the current player (catches the `aiMinimax1` global-list bug).
-- `ai_params.cpp` — verifies every `AIConfig` knob (depth, beam, noise,
-  blunderPct) changes AI play, that the zero-noise/zero-blunder configs are
-  deterministic, and that `aiSelectMove` dispatches through `aiConfigs`.
+- `ai_params.cpp` — verifies every `AIConfig` knob (engine, depth, beam,
+  noise, blunderPct, rolloutPly) changes AI play, that the zero-noise/
+  zero-blunder minimax configs are deterministic, and that `aiSelectMove`
+  dispatches through `aiConfigs`.
 - `ai_debut.cpp` — diagnostic tool (not a regression test): per start
   layout, measures how repetitive each AI level's first move of the game
   is (distinct openers, share of the top one). Used to validate the

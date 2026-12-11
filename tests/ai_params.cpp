@@ -1,7 +1,7 @@
-// Parameter tests: every AIConfig knob (depth, beam, noise, blunderPct) must
-// demonstrably change AI play, and aiSelectMove must dispatch through the
-// aiConfigs table. All comparisons use fixed srand seeds, so the tests are
-// deterministic.
+// Parameter tests: every AIConfig knob (engine, depth, beam, noise,
+// blunderPct, rolloutPly) must demonstrably change AI play, and
+// aiSelectMove must dispatch through the aiConfigs table. All comparisons
+// use fixed srand seeds, so the tests are deterministic.
 #include "core.h"
 #include <cstdio>
 #include <cstdlib>
@@ -58,17 +58,20 @@ static void playRandom(const GameState &src, GameState &dst, int plies) {
 int main() {
     // --- 1. the config table itself -------------------------------------
     const AIConfig expected[4] = {
-        {2, 0, 20, 50}, // L1
-        {2, 0, 10, 25}, // L2
-        {3, 6, 4, 10},  // L3
-        {4, 6, 4, 5},   // L4
+        {AIStrategy::Rollout, 0, 0, 10, 25, 1, 64}, // L1
+        {AIStrategy::Minimax, 2, 0, 10, 25, 4, 0},  // L2
+        {AIStrategy::Minimax, 3, 6, 4, 10, 4, 0},   // L3
+        {AIStrategy::Minimax, 4, 6, 4, 5, 4, 0},    // L4
     };
     for (int lv = 0; lv < 4; ++lv) {
+        CHECK(aiConfigs[lv].engine == expected[lv].engine, "engine mismatch");
         CHECK(aiConfigs[lv].depth == expected[lv].depth, "depth mismatch");
         CHECK(aiConfigs[lv].beam == expected[lv].beam, "beam mismatch");
         CHECK(aiConfigs[lv].noise == expected[lv].noise, "noise mismatch");
         CHECK(aiConfigs[lv].blunderPct == expected[lv].blunderPct,
               "blunderPct mismatch");
+        CHECK(aiConfigs[lv].rolloutPly == expected[lv].rolloutPly,
+              "rolloutPly mismatch");
     }
 
     GameState gs = GameState{};
@@ -79,8 +82,8 @@ int main() {
     CHECK(validMoveCount >= 4, "test position needs several legal moves");
 
     // --- 2. blunderPct ---------------------------------------------------
-    const AIConfig noBlunder = {1, 0, 0, 0};
-    const AIConfig alwaysBlunder = {1, 0, 0, 100};
+    const AIConfig noBlunder = {AIStrategy::Minimax, 1, 0, 0, 0, 1, 0};
+    const AIConfig alwaysBlunder = {AIStrategy::Minimax, 1, 0, 0, 100, 1, 0};
     // blunder 0: fully deterministic, same move for every seed
     {
         updateValidMoves(gs);
@@ -101,10 +104,60 @@ int main() {
 
     // --- 3. noise ---------------------------------------------------------
     // noise 0: deterministic; big noise: leaf-eval jitter flips choices
-    const AIConfig noNoise = {1, 0, 0, 0};
-    const AIConfig noisy = {1, 0, 2000, 0};
+    const AIConfig noNoise = {AIStrategy::Minimax, 1, 0, 0, 0, 1, 0};
+    const AIConfig noisy = {AIStrategy::Minimax, 1, 0, 2000, 0, 1, 0};
     CHECK(distinctMoves(gs, noNoise, 50) == 1, "noise=0 must be deterministic");
     CHECK(distinctMoves(gs, noisy, 100) >= 2, "noise must vary the move");
+
+    // --- 3b. rollout knobs -------------------------------------------------
+    // The rollout policy tie-breaks with rand(), so even noise=0/blunder=0
+    // is not deterministic there; instead check the knobs change the chosen
+    // move somewhere across seeded mid-game positions: rolloutPly (cap
+    // height changes which rollouts are decided) and noise (jitter on the
+    // capped-rollout eval).
+    {
+        bool plyDiffers = false, noiseDiffers = false;
+        for (int pos = 0; pos < 4 && !(plyDiffers && noiseDiffers); ++pos) {
+            GameState base = GameState{};
+            initBoard(base, (uint8_t)pos);
+            setCurPlayer(base, Piece::P0);
+            base.winner = Piece::None;
+            for (int plies = 0; plies < 8 && !(plyDiffers && noiseDiffers);
+                 ++plies) {
+                GameState mid = base;
+                playRandom(mid, mid, plies);
+                if (mid.winner != Piece::None)
+                    continue;
+                updateValidMoves(mid);
+                if (validMoveCount < 2)
+                    continue;
+                srand(plies * 17 + pos);
+                updateValidMoves(mid);
+                Move a = aiSearch(
+                    mid, (AIConfig){AIStrategy::Rollout, 0, 0, 10, 0, 1, 2});
+                srand(plies * 17 + pos);
+                updateValidMoves(mid);
+                Move b = aiSearch(
+                    mid, (AIConfig){AIStrategy::Rollout, 0, 0, 10, 0, 1, 64});
+                if (!sameMove(a, b))
+                    plyDiffers = true;
+                srand(plies * 19 + pos);
+                updateValidMoves(mid);
+                Move c = aiSearch(
+                    mid, (AIConfig){AIStrategy::Rollout, 0, 0, 0, 0, 1, 64});
+                srand(plies * 19 + pos);
+                updateValidMoves(mid);
+                Move d = aiSearch(
+                    mid, (AIConfig){AIStrategy::Rollout, 0, 0, 2000, 0, 1, 64});
+                if (!sameMove(c, d))
+                    noiseDiffers = true;
+            }
+        }
+        CHECK(plyDiffers,
+              "rolloutPly knob must change the chosen move somewhere");
+        CHECK(noiseDiffers,
+              "rollout noise must change the chosen move somewhere");
+    }
 
     // --- 4. depth (scan for a position where 1- and 2-ply search differ) --
     {
@@ -124,10 +177,12 @@ int main() {
                     continue;
                 srand(plies * 7 + pos);
                 updateValidMoves(mid);
-                Move m1 = aiSearch(mid, (AIConfig){1, 0, 0, 0});
+                Move m1 = aiSearch(
+                    mid, (AIConfig){AIStrategy::Minimax, 1, 0, 0, 0, 1, 0});
                 srand(plies * 7 + pos);
                 updateValidMoves(mid);
-                Move m2 = aiSearch(mid, (AIConfig){2, 0, 0, 0});
+                Move m2 = aiSearch(
+                    mid, (AIConfig){AIStrategy::Minimax, 2, 0, 0, 0, 1, 0});
                 if (!sameMove(m1, m2))
                     depthDiffers = true;
             }
@@ -153,10 +208,12 @@ int main() {
                     continue;
                 srand(plies * 13 + pos);
                 updateValidMoves(mid);
-                Move mB = aiSearch(mid, (AIConfig){3, 1, 0, 0});
+                Move mB = aiSearch(
+                    mid, (AIConfig){AIStrategy::Minimax, 3, 1, 0, 0, 1, 0});
                 srand(plies * 13 + pos);
                 updateValidMoves(mid);
-                Move mF = aiSearch(mid, (AIConfig){3, 0, 0, 0});
+                Move mF = aiSearch(
+                    mid, (AIConfig){AIStrategy::Minimax, 3, 0, 0, 0, 1, 0});
                 if (!sameMove(mB, mF))
                     beamDiffers = true;
             }

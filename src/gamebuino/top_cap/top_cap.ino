@@ -410,6 +410,14 @@ void drawBoard() {
         drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x, y);
     }
     drawPieceSelection(curPlayer(gameState));
+
+    // Debug (disabled after the stack fix was verified on-device): minimum
+    // stack headroom seen during AI searches — aiMinFreeStack in core.cpp.
+    // Uncomment together with the probe in core.cpp to re-enable.
+    // gb.display.setColor(BLACK);
+    // gb.display.cursorX = LCDWIDTH - 4 * gb.display.fontWidth;
+    // gb.display.cursorY = LCDHEIGHT - gb.display.fontHeight - 1;
+    // gb.display.print(aiMinFreeStack);
 }
 
 // Draw a 3x2 level badge at (x, y).
