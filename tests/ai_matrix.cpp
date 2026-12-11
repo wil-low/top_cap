@@ -20,9 +20,7 @@ static void setupGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
     setCurPlayer(gs, Piece::P0);
     gs.winner = Piece::None;
     validMoveCount = 0;
-    players[0].id = Piece::P0;
     players[0].level = p0Level;
-    players[1].id = Piece::P1;
     players[1].level = p1Level;
     initBoard(gs, posIndex % 4);
     updateValidMoves(gs);

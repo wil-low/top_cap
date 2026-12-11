@@ -8,9 +8,7 @@
 #include <cstdlib>
 
 int main() {
-    players[0].id = Piece::P0;
     players[0].level = AI_Level::Human;
-    players[1].id = Piece::P1;
     players[1].level = AI_Level::L4;
 
     GameState gs = GameState{};

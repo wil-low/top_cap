@@ -55,9 +55,7 @@ int main(int argc, char **argv) {
         setCurPlayer(gs, Piece::P0);
         gs.winner = Piece::None;
         validMoveCount = 0;
-        players[0].id = Piece::P0;
         players[0].level = level;
-        players[1].id = Piece::P1;
         players[1].level = level;
         initBoard(gs, fixedLayout >= 0 ? fixedLayout : g % 4);
         updateValidMoves(gs);
@@ -71,8 +69,7 @@ int main(int argc, char **argv) {
             auto t0 = std::chrono::steady_clock::now();
             Move m = aiSelectMove(gs);
             auto t1 = std::chrono::steady_clock::now();
-            st.ms = std::chrono::duration<double, std::milli>(t1 - t0)
-                        .count();
+            st.ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
 #ifdef AI_PROF
             st.nodes = aiNodeCount;
             st.evals = aiEvalCount;
@@ -106,29 +103,26 @@ int main(int argc, char **argv) {
             maxNodesIdx = i;
     }
     const size_t n = stats.size();
-    printf("level=%d games=%d moves=%zu (turnLimit %d)\n", (int)level, games,
-           n, turnLimit);
-    printf(
-        "time    : total %.1f ms | avg %.2f ms | p50 %.2f ms | p90 %.2f ms "
-        "| max %.2f ms\n",
-        totalMs, totalMs / n, stats[n / 2].ms, stats[(n * 9) / 10].ms,
-        stats[n - 1].ms);
+    printf("level=%d games=%d moves=%zu (turnLimit %d)\n", (int)level, games, n,
+           turnLimit);
+    printf("time    : total %.1f ms | avg %.2f ms | p50 %.2f ms | p90 %.2f ms "
+           "| max %.2f ms\n",
+           totalMs, totalMs / n, stats[n / 2].ms, stats[(n * 9) / 10].ms,
+           stats[n - 1].ms);
 #ifdef AI_PROF
     printf("nodes   : avg %.0f | min %llu | max %llu (move #%zu) | "
            "blunders %zu (0 nodes)\n",
            totalNodes / n, (unsigned long long)stats[0].nodes,
-           (unsigned long long)stats[maxNodesIdx].nodes, maxNodesIdx,
-           blunders);
+           (unsigned long long)stats[maxNodesIdx].nodes, maxNodesIdx, blunders);
     printf("work    : evals/move %.0f | applyMove/move %.0f | "
            "ns/node %.0f\n",
            totalEvals / n, totalApplies / n,
            totalMs > 0 ? totalMs * 1e6 / totalNodes : 0.0);
     // histogram of node counts
-    const uint64_t edges[] = {0, 1, 100, 500, 1000, 5000, 10000,
-                              ~0ULL}; // ~0 = catch-all last bucket
-    static const char *labels[] = {"0",     "1-99",   "100-499",
-                                   "500-999", "1k-5k",   "5k-10k",
-                                   ">=10k"};
+    const uint64_t edges[] = {0,    1,     100,  500, 1000,
+                              5000, 10000, ~0ULL}; // ~0 = catch-all last bucket
+    static const char *labels[] = {"0",     "1-99",   "100-499", "500-999",
+                                   "1k-5k", "5k-10k", ">=10k"};
     printf("nodes histogram:\n");
     for (size_t b = 0; b < 7; ++b) {
         size_t c = 0;
@@ -136,25 +130,25 @@ int main(int argc, char **argv) {
             if (stats[i].nodes >= edges[b] && stats[i].nodes < edges[b + 1])
                 ++c;
         if (c)
-            printf("  %-8s %4zu (%.0f%%)\n", labels[b], c,
-                   100.0 * c / n);
+            printf("  %-8s %4zu (%.0f%%)\n", labels[b], c, 100.0 * c / n);
     }
 #else
     printf("(build without -DAI_PROF: no node counters)\n");
 #endif
-    printf("root moves: min %u | avg %.1f | max %u\n", stats[0].rootMoves,
-           [&] {
-               double s = 0;
-               for (const auto &st : stats)
-                   s += st.rootMoves;
-               return s / n;
-           }(),
-           [&] {
-               uint8_t m = 0;
-               for (const auto &st : stats)
-                   if (st.rootMoves > m)
-                       m = st.rootMoves;
-               return m;
-           }());
+    printf(
+        "root moves: min %u | avg %.1f | max %u\n", stats[0].rootMoves,
+        [&] {
+            double s = 0;
+            for (const auto &st : stats)
+                s += st.rootMoves;
+            return s / n;
+        }(),
+        [&] {
+            uint8_t m = 0;
+            for (const auto &st : stats)
+                if (st.rootMoves > m)
+                    m = st.rootMoves;
+            return m;
+        }());
     return 0;
 }

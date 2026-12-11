@@ -14,9 +14,7 @@ static int playGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
     setCurPlayer(gs, Piece::P0);
     gs.winner = Piece::None;
     validMoveCount = 0;
-    players[0].id = Piece::P0;
     players[0].level = p0Level;
-    players[1].id = Piece::P1;
     players[1].level = p1Level;
     initBoard(gs, posIndex % 4);
     updateValidMoves(gs);
@@ -53,8 +51,9 @@ static int playGame(GameState &gs, AI_Level p0Level, AI_Level p1Level,
     if (gs.winner == Piece::None)
         return -1;
     bool aiIsP1 = p1Level != AI_Level::Human;
-    bool aiWon = aiIsP1 ? (gs.winner == Piece::Bottle1 || gs.winner == Piece::P1)
-                        : (gs.winner == Piece::Bottle0 || gs.winner == Piece::P0);
+    bool aiWon = aiIsP1
+                     ? (gs.winner == Piece::Bottle1 || gs.winner == Piece::P1)
+                     : (gs.winner == Piece::Bottle0 || gs.winner == Piece::P0);
     return aiWon ? 1 : 0;
 }
 

@@ -69,7 +69,7 @@ ScreenSource helpSource = ScreenSource::StartMenu;
 uint8_t statsPage = 0;
 ScreenSource statsSource = ScreenSource::StartMenu;
 uint8_t aiDelay = 0;
-uint16_t gameOverFrames = 0; // frames since game over (winner-text blink)
+uint8_t gameOverFrames = 0; // frames since game over (winner-text blink);
 
 // Setup screen: row cursor (0 = P0, 1 = P1, 2 = POSITION, 3 = SPEED) and
 // the selected choice per row. Defaults: P0 human, P1 L4, layout 0,
@@ -301,8 +301,6 @@ void initGame(uint8_t posIndex) {
     slideActive = false;
 
     // levels come from the setup screen (handleSetup)
-    players[0].id = Piece::P0;
-    players[1].id = Piece::P1;
     aiDelay = 0;
     phase = isAi(curPlayer(gameState)) ? Phase::AiTurn : Phase::HumanTurn;
     if (phase == Phase::AiTurn)
@@ -395,7 +393,9 @@ void drawBoard() {
 
     if (slideActive) {
         // slide src→dst with ease-in/out, fixed-point (Q8): smoothstep
-        // t²(3−2t); intermediates stay within 16 bits since t < 256
+        // t²(3−2t). The intermediate product ((t*t)>>8)*(768−2*t) is
+        // unsigned 16-bit and peaks at exactly 65532 for t=255 — it must
+        // not overflow, so keep the constants as they are.
         uint16_t t = (uint16_t)(slideFrame + 1) * 256 / slideFrames;
         if (t > 255)
             t = 255;
@@ -504,9 +504,6 @@ void drawPieceSelection(Piece player) {
             }
         }
     }
-    // gb.display.cursorX = 3;
-    // gb.display.cursorY = 0;
-    // gb.display.print(validMoveCount);
 }
 
 // Start the slide animation for a confirmed move; slideState is committed
@@ -654,6 +651,8 @@ void handleGameOver() {
         return;
     }
     ++gameOverFrames;
+    if (gameOverFrames == 255)
+        --gameOverFrames; // saturate; the blink cadence stays stable
     // when P0 is an AI, restart with the same setup after the blinks
     if (players[0].level != AI_Level::Human &&
         gameOverFrames >= AI_RESTART_BLINKS * 2 * overlayPeriodFrames) {
@@ -979,7 +978,6 @@ void drawStatistics() {
     // footer on both pages
     const uint8_t footerLen = strlen_P(statsFooter);
     gb.display.cursorX = LCDWIDTH - footerLen * gb.display.fontWidth;
-    //(LCDWIDTH - footerLen * gb.display.fontWidth) / 2;
     gb.display.cursorY = 41;
     gb.display.print((const __FlashStringHelper *)statsFooter);
 }
@@ -1040,10 +1038,6 @@ void showTitle() {
 
 void playSoundA() {
     gb.sound.playPattern(patternA, 0);
-}
-
-void playSoundB() {
-    gb.sound.playPattern(patternB, 0);
 }
 
 void playSoundVictory() {

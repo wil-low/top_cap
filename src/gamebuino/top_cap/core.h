@@ -92,10 +92,9 @@ struct Cell {
 };
 
 struct Player {
-    Piece id;
     AI_Level level;
     uint16_t games_won;
-    Player() : id(Piece::P0), level(AI_Level::L1), games_won(0) {};
+    Player() : level(AI_Level::L1), games_won(0) {};
 };
 
 // Board coordinates fit in 4 bits (BOARD_SIZE <= 16), so Move packs to 2
@@ -155,7 +154,7 @@ void initBoard(GameState &gs, uint8_t posIndex);
 uint8_t getStartPositionByte(uint8_t posIndex, uint8_t index);
 bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
             uint8_t &outX, uint8_t &outY);
-bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player);
+bool canMoveTo(const GameState &gs, uint8_t x, uint8_t y, Piece player);
 void updateValidMoves(GameState &gs);
 void applyMove(const GameState &gs, const Move &m, GameState &newState);
 // outMove (optional): the move that was applied, for UI animation.

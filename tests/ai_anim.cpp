@@ -191,9 +191,7 @@ void handleAiTurn() {
 // cursor and dirSel exactly like on the device. Returns 1 on success,
 // 0 on stall/timeout.
 static int playGame(int posIndex, AI_Level p0Level, AI_Level p1Level) {
-    players[0].id = Piece::P0;
     players[0].level = p0Level;
-    players[1].id = Piece::P1;
     players[1].level = p1Level;
     gameState = GameState{};
     setCurPlayer(gameState, Piece::P0);

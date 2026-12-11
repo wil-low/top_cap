@@ -26,6 +26,10 @@ Move aiMoveLists[AI_MAX_DEPTH][4 * 8];
 // Root move scores for aiSearch's debut top-pick selection.
 static int16_t aiRootScores[4 * 8];
 
+// Chebyshev distances of a node's moves to its target bottle, used to sort
+// aiMoveLists[slot] without recomputing distances during insertion sort.
+static uint8_t aiMoveDists[4 * 8];
+
 // Start-layout piece tables live in flash on AVR (PROGMEM): RAM freed for
 // the AI search stack. One unified area, 4 bytes per layout — P0's pieces
 // only, since P1's are the 180-degree rotation and are derived on read;
@@ -212,6 +216,9 @@ Move aiSearch(const GameState &gs, const AIConfig &cfg) {
     const bool debut = cfg.debutPick > 1 &&
                        (rootColor == Piece::P0 ? !(gs.p0Moved || gs.p1Moved)
                                                : (gs.p0Moved && !gs.p1Moved));
+    if (count == 0)
+        // defensive: no legal moves to search; callers must not reach here
+        return Move{0, 0, 0, 0};
     int16_t *scores = aiRootScores;
     Move bestMove = moves[0];
     int16_t bestScore = -AI_INF;
@@ -311,7 +318,7 @@ static int16_t aiLeafScore(const GameState &gs, Piece rootColor,
 // searched for this turn (ply numbering and move-list slots are relative to
 // it); called with depth rootDepth-1 after the root move has been applied.
 // At depth 1 the children are scored with aiLeafScore directly instead of
-// recursing into depth 0: each aiMinimax frame carries a 75-byte GameState
+// recursing into depth 0: each aiMinimax frame carries a 73-byte GameState
 // clone (~108 B of stack), and an L4 search must not spend one more frame
 // at the deepest point of the recursion.
 int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
@@ -332,24 +339,29 @@ int16_t aiMinimax(const GameState &board, uint8_t depth, bool maximizing,
     // Snapshot this node's move list (the globals hold the child lists after
     // applyMove) and sort by distance to the current player's target bottle
     // so alpha-beta prunes early; the minimizing player only tries the top
-    // `beam` of them. Sorting happens in the global buffer, not on the stack.
+    // `beam` of them. Distances are computed once into aiMoveDists and
+    // carried along by the sort; everything happens in the global buffers,
+    // not on the stack.
     const uint8_t slot = rootDepth - depth;
     Move *moves = aiMoveLists[slot];
     uint8_t count = validMoveCount;
-    for (uint8_t i = 0; i < count; ++i)
-        moves[i] = validMoves[i];
     uint8_t tx, ty;
     targetBottle(curPlayer(board), tx, ty);
+    for (uint8_t i = 0; i < count; ++i) {
+        moves[i] = validMoves[i];
+        aiMoveDists[i] = chebyshevDist(moves[i].dstX, moves[i].dstY, tx, ty);
+    }
     for (uint8_t i = 1; i < count; ++i) {
         Move m = moves[i];
-        uint8_t d = chebyshevDist(m.dstX, m.dstY, tx, ty);
+        uint8_t d = aiMoveDists[i];
         uint8_t j = i;
-        while (j > 0 && chebyshevDist(moves[j - 1].dstX, moves[j - 1].dstY, tx,
-                                      ty) > d) {
+        while (j > 0 && aiMoveDists[j - 1] > d) {
             moves[j] = moves[j - 1];
+            aiMoveDists[j] = aiMoveDists[j - 1];
             --j;
         }
         moves[j] = m;
+        aiMoveDists[j] = d;
     }
     if (!maximizing && cfg.beam && count > cfg.beam)
         count = cfg.beam;
@@ -479,14 +491,14 @@ bool relPos(uint8_t srcX, uint8_t srcY, Direction dir, uint8_t distance,
     return isValid;
 }
 
-bool canMoveTo(GameState &gs, uint8_t x, uint8_t y, Piece player) {
+bool canMoveTo(const GameState &gs, uint8_t x, uint8_t y, Piece player) {
     auto p = gs.board[x][y].player;
     return p == Piece::None || (player == Piece::P0 && p == Piece::Bottle1) ||
            (player == Piece::P1 && p == Piece::Bottle0);
 }
 
 void updateValidMoves(GameState &gs) {
-    uint8_t dstX, dstY, dir;
+    uint8_t dstX, dstY;
     validMoveCount = 0;
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {

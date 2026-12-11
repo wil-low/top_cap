@@ -36,9 +36,7 @@ int main(int argc, char **argv) {
                 gs = GameState{};
                 setCurPlayer(gs, Piece::P0);
                 gs.winner = Piece::None;
-                players[0].id = Piece::P0;
                 players[0].level = static_cast<AI_Level>(level);
-                players[1].id = Piece::P1;
                 players[1].level = static_cast<AI_Level>(level);
                 initBoard(gs, pos);
                 updateValidMoves(gs);

@@ -37,9 +37,7 @@ static void placeBoard(GameState &gs, const uint8_t cells[4][2],
     setCurPlayer(gs, Piece::P0);
     gs.winner = Piece::None;
     validMoveCount = 0;
-    players[0].id = Piece::P0;
     players[0].level = p0Level;
-    players[1].id = Piece::P1;
     players[1].level = p1Level;
     for (uint8_t x = 0; x < BOARD_SIZE; ++x)
         for (uint8_t y = 0; y < BOARD_SIZE; ++y)

@@ -171,7 +171,6 @@ const uint8_t LEVEL_BADGE[2][5] PROGMEM = {{5, 0, 0, 2, 2}, {5, 2, 5, 5, 7}};
 
 // Sounds
 const uint16_t patternA[] PROGMEM = {0x0045, 0x0118, 0x0000};
-const uint16_t patternB[] PROGMEM = {0x0045, 0x0108, 0x0000};
 // Fast victory fanfare: C5 E5 G5 C6 - pause - G5 C6 (held); durations in
 // frames (20 FPS), word = (duration << 8) | (pitch << 2), pitch 63 = rest.
 const uint16_t patternVictory[] PROGMEM = {0x0268, 0x0278, 0x0288, 0x0298,
