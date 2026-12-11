@@ -99,7 +99,7 @@ int main(int argc, char **argv) {
     int games = argc > 2 ? atoi(argv[2]) : 8;
     int limit = argc > 3 ? atoi(argv[3]) : 200;
 
-    int8_t xs[4], ys[4];
+    int xs[4], ys[4]; // %d writes 4 bytes — never scanf into narrower types
     while (scanf("%d %d %d %d %d %d %d %d", &xs[0], &ys[0], &xs[1], &ys[1],
                  &xs[2], &ys[2], &xs[3], &ys[3]) == 8) {
         for (int i = 0; i < 4; ++i) {

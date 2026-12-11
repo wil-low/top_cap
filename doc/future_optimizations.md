@@ -119,6 +119,50 @@ and so on. Stronger progression, but real friction:
 Suggested order if picked up: A first (grades everywhere), add B's unlocks
 on the same counters only if A feels too flat.
 
+## Host-side tooling for correctness & optimization
+
+`core.cpp` is host-compilable (tests/), so most of the game logic and AI can
+be analyzed off-device. Ideas not implemented yet, roughly ordered by
+value-per-effort:
+
+1. **Stricter compiler warnings.** The sketch builds without `-Wall -Wextra`.
+   Arduino accepts extra flags via
+   `--build-property "compiler.cpp.extra_flags=-Wall -Wextra ..."`. A trial
+   run with `-Wall -Wextra -Wconversion -Wshadow` on the host compiler found
+   a handful of `-Wconversion` sites (mostly benign int→int8/uint8
+   promotions in `chebyshevDist`, `getStartPositionByte`, eval scoring) —
+   the class of bug that bites on AVR where `int` is 16-bit. Wire the flags
+   into the Makefile and fix what surfaces.
+2. **Sanitizers on host builds of the core.** `-fsanitize=address,undefined`
+   on the tests (verified to build) catches out-of-bounds board writes,
+   shift/overflow UB in the AI, etc. — runtime issues cppcheck cannot see.
+3. **Fuzzing the move engine.** A small libFuzzer harness
+   (`clang++ -fsanitize=fuzzer`) feeding random bytes into
+   `placeBoard`/`applyMove`/`updateValidMoves`/`aiSelectMove` would validate
+   the invariants (no illegal moves, always terminates, no crash). The
+   strongest correctness tool for this codebase.
+4. **valgrind / coverage on host tests.** `valgrind ./ai_matrix` for invalid
+   reads (low value — core is POD/static); `gcov`/`lcov` to see which AI
+   branches the test matrix actually exercises.
+5. **clang-tidy / `clang --analyze`** on `core.cpp` via a
+   `compile_commands.json`. The `.ino` needs minimal `Gamebuino.h`/
+   `EEPROM.h` stubs to be covered; without them only the core is analyzed,
+   which is most of the logic anyway.
+
+Already done (2026-06): cppcheck over sketch + tests — sketch clean (only
+Arduino-macro config noise), and its findings in tests/ were fixed
+(`pos_eval.cpp` scanf into `int8_t`, `ai_prof.cpp` uninitialized `MoveStat`
+and `%zu` format).
+
+Size & memory checks ("optimized" side) that are cheap to keep in mind:
+
+- `arduino-cli compile` reports RAM/flash usage — watch free SRAM (2 KB
+  budget) after every change.
+- `avr-nm --size-sort` / `objdump` on the ELF to find bloated functions.
+- Runtime: Gamebuino's `getFreeRam`, plus the `aiMinFreeStack` stack-headroom
+  probe in `core.cpp` — the real overflow alarm on-device.
+- `make sim` + scripted play for behavioral regression of UI phases.
+
 ## Beyond minimax — strategy alternatives that fit the AVR budget
 
 L2–L4 share the minimax engine (`aiSearch`/`aiMinimax`); L1 was switched to

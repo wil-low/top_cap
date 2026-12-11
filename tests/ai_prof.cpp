@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
         updateValidMoves(gs);
         int mv = 0;
         while (gs.winner == Piece::None && mv++ < turnLimit) {
-            MoveStat st;
+            MoveStat st{};
             st.rootMoves = validMoveCount;
 #ifdef AI_PROF
             aiNodeCount = aiEvalCount = aiApplyCount = 0;
@@ -111,9 +111,10 @@ int main(int argc, char **argv) {
            stats[n - 1].ms);
 #ifdef AI_PROF
     printf("nodes   : avg %.0f | min %llu | max %llu (move #%zu) | "
-           "blunders %zu (0 nodes)\n",
+           "blunders %llu (0 nodes)\n",
            totalNodes / n, (unsigned long long)stats[0].nodes,
-           (unsigned long long)stats[maxNodesIdx].nodes, maxNodesIdx, blunders);
+           (unsigned long long)stats[maxNodesIdx].nodes, maxNodesIdx,
+           (unsigned long long)blunders);
     printf("work    : evals/move %.0f | applyMove/move %.0f | "
            "ns/node %.0f\n",
            totalEvals / n, totalApplies / n,
