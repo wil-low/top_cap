@@ -118,3 +118,64 @@ and so on. Stronger progression, but real friction:
 
 Suggested order if picked up: A first (grades everywhere), add B's unlocks
 on the same counters only if A feels too flat.
+
+## Beyond minimax — strategy alternatives that fit the AVR budget
+
+All four levels currently share the minimax engine (`aiSearch`/`aiMinimax`).
+Other fundamentally different strategies were surveyed against the Uno's
+budget (measured with `-fstack-usage`, avr-gcc 7.3, -Os):
+
+| Function | Stack frame |
+|---|---|
+| `aiSearch` | 105 B |
+| `aiMinimax` | 105 B (16 register pushes + ~73 B `cloned` GameState) |
+| `applyMove` / `updateValidMoves` | 14 B / 32 B |
+
+Depth-4 minimax peaks at ~420 B of stack (root + 3 nested frames) plus
+interrupts and the `handleAiTurn` context — this is the real ceiling, and
+the reason the codebase already keeps snapshots in the `aiMoveLists`
+globals instead of the stack.
+
+### Rollout search (best candidate)
+
+Play each root move out to a game end (random or greedy rollout) and pick
+by outcome — no evaluation function, unbounded "depth" for free. A rollout
+is an **iterative** loop over `applyMove` reusing the `validMoves` /
+`aiMoveLists` globals: one 73-byte clone, stack ≈ current `aiSearch` plus
+~100 B — *less* than the depth-3 minimax path. Inverts minimax's cost
+model: stack per ply becomes zero per ply. A hybrid (minimax depth 2,
+rollout the leaves) is nearly as cheap.
+
+### Repetition detection (cheapest real win)
+
+The documented L4-vs-L4 mirror stalemates (>100 000 moves) mean the search
+cannot tell a draw from a loss. Keep a `static uint8_t gameHashes[48]` of
+position checksums seen this game (updated once per ply, ~50 B RAM), score
+a repeat as a draw — or as a loss for the side that benefits from the
+shuffle, turning endless shuffles into wins or honest draws.
+
+### Opening book in flash
+
+~12 KB of flash is free (62% used). ~800–1000 entries × ~12 B (position
+checksum + `Move`) fit easily; lookup copies one move onto the stack, so
+zero stack cost. Also an escape hatch for L3/L4's repetitive openers.
+
+### Host-trained eval weights
+
+Same eval shape, coefficients (distance weight, adjacency bonus, extra
+features like mobility/escape squares) tuned offline on the PC with a
+hill-climber over the host test rig, baked into flash as fixed-point
+constants. Zero runtime cost.
+
+### MCTS — does not fit
+
+UCT needs visit/win counters per node; even a root-only flat table
+(32 moves × 3 × int16 ≈ 192 B of globals) eats into the ~664 B SRAM
+headroom, and full-node stats are hopeless. Rollouts already deliver most
+of MCTS's strength without the bookkeeping.
+
+Suggested order if picked up: repetition detection first (cheap, fixes a
+real defect), then a rollout-based deep level behind the `aiConfigs` table
+(check against `tests/ai_matrix.cpp` mirror draws), host-trained weights as
+free strength. If rollouts replace deep minimax entirely,
+`aiMoveLists[AI_MAX_DEPTH]` (256 B) shrinks or disappears.
