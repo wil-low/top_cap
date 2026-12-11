@@ -152,7 +152,7 @@ const char statsHeader[] PROGMEM = "H1234";
 
 // Statistics page titles, centered above the table: page 0 shows the
 // games played, page 1 the games won by the first player (P0).
-const char statsTitles[][13] PROGMEM = {"GAMES: TOTAL", "GAMES: WON  "};
+const char statsTitles[][10] PROGMEM = {"ALL GAMES", "WON BY P0"};
 #define NUM_STATS_PAGES (sizeof(statsTitles) / sizeof(statsTitles[0]))
 
 // Statistics footer, shown on both pages: BTN_B resets the counters.

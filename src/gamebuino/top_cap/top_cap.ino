@@ -1009,7 +1009,7 @@ void handleStatistics() {
     }
 }
 
-// Draw one statistics page: a centered title (GAMES: TOTAL / GAMES: WON)
+// Draw one statistics page: a centered title (ALL GAMES / WON BY P0)
 // over the finished-game count per player pair — the header row labels the
 // first player's choices (H, 1-4), the row labels the second player's
 // (1-4), each cell shows the pair's count right-aligned in a 3-glyph

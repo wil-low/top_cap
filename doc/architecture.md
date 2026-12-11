@@ -108,7 +108,7 @@ rotation, derived by the accessor.
   played + games won, 2 bytes each (little-endian), saturating at 65535.
   `countStatsGame(p0Won)` in `advanceTurn()` bumps the pair's RAM counters
   and rewrites that cell's 4 bytes at the end of each game. The screen has
-  two pages — GAMES: TOTAL and GAMES: WON (the first player's wins) —
+  two pages — ALL GAMES and WON BY P0 (the first player's wins) —
   flipped with LEFT/RIGHT like the help pages; BTN_A/BTN_C leave as on the
   help screens.
 - At game over, the winner's P0/P1 text blinks on a 1 s cadence (baseline;
