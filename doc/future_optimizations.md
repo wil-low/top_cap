@@ -60,3 +60,33 @@ animation for AI moves?), or a shorter/faster replay for strong levels.
 
 For deeper searches later, re-run `./ai_prof` to watch the node-count
 histogram — it is the one number that scales with AVR wall time.
+
+## Player Elo rating — investigated, marginal value
+
+Idea: human rating updated after each game, L1–L4 with predefined Elo values
+estimated from AI-vs-AI matrices (`tests/ai_matrix.cpp`).
+
+Already in place: per-pair win/loss persistence + paged stats UI (one more
+EEPROM cell and a display line would suffice), and the side-swapping matrix
+test as a calibration harness. Outcomes are well-defined, including draws
+(endless shuffle — layout 0 mirror never ends), which need an explicit no-move
+policy.
+
+Against:
+
+- With only 4 fixed opponents, human Elo carries little more information than
+  the existing per-pair stats matrix, which already shows *where* the player
+  wins and loses.
+- Calibration drift: the AI levels are stochastic and tunable (`aiConfigs`
+  noise/blunder/debut knobs); hardcoded L1–L4 Elos go stale whenever the AI
+  changes and recalibration must join the AI-tuning routine.
+- Adjacent-level Elo gaps are small and noisy (L4 mirror is ~53/47 over 100
+  games), so stable values need thousands of games per pair × layout × side.
+- AVR has no FPU: the update math must be integer/fixed-point.
+
+Cheaper alternatives with similar gamification: per-level grade/promotion
+ladder over the existing stats ("beat Lx N times → grade up"), or displaying
+a static strength rating per level computed once from `ai_matrix`.
+
+Verdict (agreed): skip live Elo for now; revisit only if a promotion ladder
+proves too flat.
