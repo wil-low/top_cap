@@ -24,6 +24,20 @@ is compiled directly by these tests — the same code the sketch runs.
   picks — every level, debuts on both sides and midgame positions, with
   `rand()` re-seeded identically for both runs (also bounds the step count
   by the legal move count).
+- `ai_step_freeze.cpp` — regression: the incremental search clobbers the
+  `validMoves` global, so a step boundary can leave `validMoveCount == 0`
+  (a simulated line ending with the rival stuck); the sketch's
+  `handleAiTurn` guard must not act on it mid-search (the old frame order
+  froze there forever — the "thinking forever" hang). Steps real L4-vs-L4
+  turns one subtree per frame and fails if the fixed logic ever stalls;
+  reports how many turns would have frozen under the old guard. Included
+  in `run.sh`.
+- `ai_sim.cpp` — diagnostic tool (not a regression test): plays full games
+  from a chosen start layout, driving the AI exactly like the sketch's
+  incremental search (aiSearchBegin once per turn, aiSearchStep once per
+  "frame") and printing each move; checks step counts against the legal
+  move bound and move legality. Usage: `./ai_sim [layout=0] [games=8]
+  [turnLimit=300] [seed=12345]`.
 - `ai_params.cpp` — verifies every `AIConfig` knob (engine, depth, beam,
   noise, blunderPct, rolloutPly) changes AI play, that the zero-noise/
   zero-blunder minimax configs are deterministic, and that `aiSelectMove`

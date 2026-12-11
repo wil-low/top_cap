@@ -14,7 +14,10 @@ g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
     -o ai_params ai_params.cpp ../src/gamebuino/top_cap/core.cpp
 g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
     -o ai_step ai_step.cpp ../src/gamebuino/top_cap/core.cpp
+g++ -O2 -std=gnu++11 -w -I ../src/gamebuino/top_cap \
+    -o ai_step_freeze ai_step_freeze.cpp ../src/gamebuino/top_cap/core.cpp
 ./ai_step
+./ai_step_freeze 20 1
 ./ai_capture
 ./ai_legal
 ./ai_params

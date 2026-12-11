@@ -673,7 +673,12 @@ void handleAiTurn() {
         --aiDelay;
         return;
     }
-    if (validMoveCount == 0) {
+    // The incremental search keeps clobbering the validMoves global (every
+    // applyMove inside a simulated root subtree re-runs updateValidMoves),
+    // so validMoveCount is meaningless mid-search: a 0 left there by the
+    // last scored step must not reach advanceTurn(), which would just
+    // re-enter Phase::AiTurn and freeze the step loop forever.
+    if (!aiThinking && validMoveCount == 0) {
         // Should not happen: defeat is detected when entering this phase.
         advanceTurn();
         return;
@@ -691,6 +696,11 @@ void handleAiTurn() {
     }
     if (aiSearchStep(gameState, &m)) {
         aiThinking = false;
+        // The search's simulations clobbered the move-list global: refresh
+        // it for the real board so nothing downstream (a re-run of the
+        // search after a failed animation replay, say) snapshots stale
+        // moves.
+        updateValidMoves(gameState);
         startAiMoveAnim(m);
     }
 }

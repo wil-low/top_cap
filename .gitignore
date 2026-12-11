@@ -17,3 +17,5 @@ tests/*_L4.txt
 tests/*.json
 tests/ai_ties
 tests/ai_step
+tests/ai_sim
+tests/ai_step_freeze
