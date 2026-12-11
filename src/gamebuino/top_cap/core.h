@@ -95,9 +95,7 @@ struct Player {
     Piece id;
     AI_Level level;
     uint16_t games_won;
-    uint16_t games_total;
-    Player()
-        : id(Piece::P0), level(AI_Level::L1), games_won(0), games_total(0) {};
+    Player() : id(Piece::P0), level(AI_Level::L1), games_won(0) {};
 };
 
 // Board coordinates fit in 4 bits (BOARD_SIZE <= 16), so Move packs to 2

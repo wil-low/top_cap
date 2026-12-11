@@ -320,8 +320,6 @@ void advanceTurn() {
         bool p1Won =
             gameState.winner == Piece::P1 || gameState.winner == Piece::Bottle1;
         players[p1Won ? 1 : 0].games_won++;
-        players[0].games_total++;
-        players[1].games_total++;
         countStatsGame(!p1Won); // persist this pair's finished-game stats
         phase = Phase::GameOver;
         playSoundVictory();
@@ -683,8 +681,6 @@ void startGame() {
     // a new match resets the win counts
     players[0].games_won = 0;
     players[1].games_won = 0;
-    players[0].games_total = 0;
-    players[1].games_total = 0;
     initGame(startPosition);
 }
 
@@ -785,9 +781,9 @@ void drawPositionPreview(uint8_t x, uint8_t y, uint8_t posIndex) {
 
 void drawSetup() {
     gb.display.setColor(BLACK);
-    gb.display.cursorX = (LCDWIDTH - 8 * gb.display.fontWidth) / 2;
+    gb.display.cursorX = (LCDWIDTH - 10 * gb.display.fontWidth) / 2;
     gb.display.cursorY = 1;
-    gb.display.print(F("SETTINGS"));
+    gb.display.print(F("GAME SETUP"));
     drawSetupRow(9, setupRow == 0, F("PLAYER 0"), p0Choices,
                  NUM_CHOICES(p0Choices), p0Sel, 0);
     drawSetupRow(17, setupRow == 1, F("PLAYER 1"), p1Choices,
