@@ -15,9 +15,10 @@ no legal move on your turn, you lose. A light game with real puzzle depth.
 ## Features
 
 - A human plays as P0 against an AI opponent (levels L1–L4) on one
-  Gamebuino Classic; all four levels run the same minimax engine with
-  different search depth, beam width, evaluation noise and blunder rates
-  ([doc/strategy.md](doc/strategy.md)). AI-vs-AI games also work
+  Gamebuino Classic; L1 runs a rollout engine and L2–L4 a minimax
+  engine, each tuned by depth, beam width, evaluation noise and blunder
+  rate ([doc/strategy.md](doc/strategy.md)). P0 can be set to an AI
+  level too, so AI-vs-AI games work
 - 32 start layouts selectable in-game
 - Adjustable speed, persistent settings (EEPROM), win statistics
 - Animated AI moves (replayed as button presses) and piece slides
@@ -31,6 +32,7 @@ platform and the Gamebuino library.
 ```sh
 cd src/gamebuino
 make all      # compile → bin/TOP_CAP.HEX
+make sim      # build + launch the Simbuino4Web simulator (not included)
 ```
 
 Copy `bin/TOP_CAP.HEX` to Gamebuino Classic SD card.
@@ -52,6 +54,7 @@ cd tests && ./run.sh
 | Code structure, state machine, move engine | [doc/architecture.md](doc/architecture.md) |
 | AI difficulty levels and their algorithms | [doc/strategy.md](doc/strategy.md) |
 | Start layout design | [doc/start_positions.md](doc/start_positions.md) |
+| Deferred optimization ideas | [doc/future_optimizations.md](doc/future_optimizations.md) |
 
 ## Credits
 
