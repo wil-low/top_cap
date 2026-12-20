@@ -197,9 +197,9 @@ Pure immediate-mode drawing each frame; no caching.
 
 - `drawBoard()` — grid lines, pieces (P0 hollow, P1 filled), bottle bitmaps
   (`spr_bottle0/1` in PROGMEM), then calls `drawPieceSelection()`. At game
-  over, tinting marks the deciding pieces in grey: the last-moved piece
-  after a bottle capture, or all of the rival's pieces after a stalemate
-  win.
+  over, the deciding pieces blink in sync with the winner's P0/P1 text:
+  the last-moved piece after a bottle capture, or all of the rival's pieces
+  after a stalemate win.
 - `drawPieceSelection()` — whose-turn marker (blinking the winner's P0/P1
   text at game over), corner marks on the cursor cell, valid-move dots for
   the selected piece, and a direction highlight (`dirSel`).

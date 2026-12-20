@@ -396,28 +396,32 @@ void drawBoard() {
     }
 
     // pieces
-    // At game over, tint pieces grey: the last-moved piece after a bottle
-    // capture, or the stuck rival after a win by stalemate.
-    bool grayLastMove = gameState.winner == Piece::Bottle0 ||
-                        gameState.winner == Piece::Bottle1;
-    uint8_t grayPlayer = Piece::None;
-    if (grayLastMove) {
-        grayPlayer = gameState.board[slideMove.dstX][slideMove.dstY].player;
+    // At game over, blink the deciding pieces in sync with the winner's
+    // P0/P1 text: the last-moved piece after a bottle capture, or the stuck
+    // rival after a win by stalemate.
+    bool blinkLastMove = gameState.winner == Piece::Bottle0 ||
+                         gameState.winner == Piece::Bottle1;
+    uint8_t blinkPlayer = Piece::None;
+    if (blinkLastMove) {
+        blinkPlayer = gameState.board[slideMove.dstX][slideMove.dstY].player;
     } else if (gameState.winner == Piece::P0 || gameState.winner == Piece::P1) {
-        grayPlayer = (gameState.winner == Piece::P0) ? Piece::P1 : Piece::P0;
+        blinkPlayer = (gameState.winner == Piece::P0) ? Piece::P1 : Piece::P0;
     }
-    gb.display.setColor(BLACK);
+    bool blinkOff = gameState.winner != Piece::None &&
+                    ((gameOverFrames - 1) / overlayPeriodFrames) % 2 != 0;
 
     for (uint8_t i = 0; i < BOARD_SIZE; ++i) {
         for (uint8_t j = 0; j < BOARD_SIZE; ++j) {
             if (slideActive && i == slideMove.srcX && j == slideMove.srcY)
                 continue; // the sliding piece is drawn at its position
             Piece player = gameState.board[i][j].player;
-            bool grey =
+            bool blink =
                 player != Piece::None &&
-                (grayLastMove ? (i == slideMove.dstX && j == slideMove.dstY)
-                              : (player == grayPlayer));
-            gb.display.setColor(grey ? GRAY : BLACK);
+                (blinkLastMove ? (i == slideMove.dstX && j == slideMove.dstY)
+                               : (player == blinkPlayer));
+            if (blink && blinkOff)
+                continue;
+            gb.display.setColor(BLACK);
             drawPiece(player, BOARD_X + i * CELL_SIZE, BOARD_Y + j * CELL_SIZE);
         }
     }
@@ -437,7 +441,7 @@ void drawBoard() {
         int yoff = (dy * CELL_SIZE * (int)e + 128) >> 8;
         uint8_t x = (uint8_t)(BOARD_X + slideMove.srcX * CELL_SIZE + xoff);
         uint8_t y = (uint8_t)(BOARD_Y + slideMove.srcY * CELL_SIZE + yoff);
-        gb.display.setColor(BLACK); // the piece loop may have left GRAY set
+        gb.display.setColor(BLACK);
         drawPiece(gameState.board[slideMove.srcX][slideMove.srcY].player, x, y);
     }
     drawPieceSelection(curPlayer(gameState));
