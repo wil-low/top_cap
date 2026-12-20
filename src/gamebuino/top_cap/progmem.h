@@ -53,10 +53,11 @@ const char *const startMenu[] PROGMEM = {optPlay, optStats, optHelp};
 const char *const pauseMenu[] PROGMEM = {optResume, optStats, optHelp, optExit};
 const char *const statsResetMenu[] PROGMEM = {optResetStats, optCancel};
 
-// Help page: a title (< 12 chars) and text (< 80 chars, \n = newline).
-// The texts live in PROGMEM (individual arrays, since PSTR/F are not
-// allowed in global initializers); the page table itself is PROGMEM too,
-// so its pointer members must be read with pgm_read_word.
+// Help page: a title (< 12 chars) and newline-delimited body text.
+// Each body line is centered when printed. The texts live in PROGMEM
+// (individual arrays, since PSTR/F are not allowed in global initializers);
+// the page table itself is PROGMEM too, so its pointer members must be read
+// with pgm_read_word.
 struct HelpPage {
     const char *title; // PROGMEM string
     const char *text;  // PROGMEM string
@@ -68,71 +69,71 @@ const char helpTitles[][12] PROGMEM = {"TOP CAP", "GOAL",    "MOVES",
 
 // clang-format off
 
-// formatting is intentional, don't change
+// One literal per displayed line; drawHelp centers each line.
 const char helpText0[] PROGMEM =
     /*********||*********/
-    "  Board game for 2\n"
-    "   players, 15 min\n\n"
-    " By Enrico Gandolfo,\n"
-    "        2024";
+    "Board game for 2\n"
+    "players, 15 min\n\n"
+    "Enrico Gandolfo,\n"
+    "2024";
 
 const char helpText1[] PROGMEM =
     /*********||*********/
-    "   Move one of your\n"
-    " caps to the rival's"
-    "    bottle corner\n"
-    "       to win.";
+    "Move one of your\n"
+    "caps to the rival's\n"
+    "bottle corner\n"
+    "to win.";
     
 const char helpText2[] PROGMEM =
     /*********||*********/
-    "  Move one of your\n"
-    " caps. The distance"
-    "    equals the caps\n"
-    "      around it,\n"
-    "     both colors.";
+    "Move one of your\n"
+    "caps. The distance\n"
+    "equals the caps\n"
+    "around it,\n"
+    "both colors.";
 
 const char helpText3[] PROGMEM =
     /*********||*********/
-    "  You can't land on\n"
-    "  or pass over any\n"
-    "  cap, nor your own\n"
-    "    bottle corner.";
+    "You can't land on\n"
+    "or pass over any\n"
+    "cap, nor your own\n"
+    "bottle corner.";
 
 const char helpText4[] PROGMEM =
     /*********||*********/
-    " If none of your caps"
-    "   can move on your\n"
-    "    turn, you lose.";
+    "If none of your caps\n"
+    "can move on your\n"
+    "turn, you lose.";
 
 const char helpText5[] PROGMEM =
     /*********||*********/
-    " Arrows: select cell\n\n"
-    " \26  change direction\n"
-    "  \25 confirm move\n"
-    " \27  pause menu";
+    "Arrows: select cell\n\n"
+    "\26  change direction\n"
+    " \25 confirm move    \n"
+    "\27  pause menu      ";
 
 const char helpText6[] PROGMEM =
     /*********||*********/
-    "  AI opponent levels\n"
-    "        L1-L4.\n"
-    "    Higher levels\n"
-    "    search deeper\n"
-    "   and play better.";
+    "AI opponent levels\n"
+    "L1-L4.\n"
+    "Higher levels\n"
+    "search deeper\n"
+    "and play better.";
 
 const char helpText7[] PROGMEM =
     /*********||*********/
-    "   Choose a start\n"
-    "   layout (00-31).\n"
-    "    They are all\n"
-    "    balanced and\n"
-    "  mirror-symmetric.";
+    "Choose a start\n"
+    "layout (00-31).\n"
+    "They are all\n"
+    "balanced and\n"
+    "mirror-symmetric.";
 
 const char helpText8[] PROGMEM =
     /*********||*********/
-    "   Game speed 1-4:\n"
-    "    slower at 1,\n"
-    "    faster at 4.\n"
-    " AIs play faster too.";
+    "Game speed 1-4:\n"
+    "slower at 1,\n"
+    "faster at 4.\n"
+    "AIs play faster too.";
 
 // clang-format on
 
