@@ -14,6 +14,7 @@ const uint8_t BOARD_Y = 0;
 const uint8_t CELL_SIZE = 8;
 
 enum class Phase : uint8_t {
+    Title, // title screen
     Setup, // pre-game: choose levels and start layout
     HumanTurn,
     AiTurn,
@@ -296,6 +297,9 @@ void loop() {
                 break;
             case Phase::Statistics:
                 handleStatistics();
+                break;
+            case Phase::Title:
+                showTitle();
                 break;
             }
         }
@@ -931,21 +935,20 @@ void handlePause() {
 // statistics screen, Help opens the help pages. Selecting Help/Statistics
 // or returning from those screens leaves this function via the
 // corresponding phase.
-void runStartMenu() {
-    while (true) {
-        char opt = showStartMenu();
-        switch (opt) {
-        case 0:
-            phase = Phase::Setup;
-            return;
-        case 1:
-            openStats(ScreenSource::StartMenu);
-            return;
-        case 2:
-            openHelp(ScreenSource::StartMenu);
-            return;
-        }
+static void runStartMenu() {
+    int8_t opt = gb.menu(startMenu, sizeof(startMenu) / sizeof(startMenu[0]));
+    switch (opt) {
+    case 0:
+        phase = Phase::Setup;
+        return;
+    case 1:
+        openStats(ScreenSource::StartMenu);
+        return;
+    case 2:
+        openHelp(ScreenSource::StartMenu);
+        return;
     }
+    phase = Phase::Title; // B/C cancel: back to the title screen
 }
 
 // Show the statistics screen, remembering which menu BTN_A returns to;
