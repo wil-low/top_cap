@@ -9,6 +9,11 @@ diagonal) a number of spaces equal to the caps adjacent to it — counting
 *both* colors. Moves can't land on or jump over other caps, and if you have
 no legal move on your turn, you lose. A light game with real puzzle depth.
 
+|  |  |  |
+|-|-|-|
+| ![screenshot](screenshots/TOP_CAP.2026-12-20-20-49-48.png) | ![screenshot](screenshots/TOP_CAP.2026-12-20-20-49-57.png) | ![screenshot](screenshots/TOP_CAP.2026-12-20-20-50-02.png) |
+| ![screenshot](screenshots/TOP_CAP.2026-12-20-20-50-16.png) | ![screenshot](screenshots/TOP_CAP.2026-12-20-20-50-26.png) | ![screenshot](screenshots/TOP_CAP.2026-12-20-20-50-41.png) |
+
 - Original game: <https://boardgamegeek.com/boardgame/381021/top-cap>
 - Rules, board setup and win/loss conditions: [doc/rules.md](doc/rules.md)
 
